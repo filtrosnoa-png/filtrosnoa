@@ -583,6 +583,7 @@ function ftBadge(ft){
   var c=FTYPE[ft]||FTYPE.other;
   return '<span class="ftype-badge" style="background:'+c.bg+';color:'+c.c+';border:1px solid '+c.bb+'">'+c.e+' '+c.l+'</span>';
 }
+var THUMB_EMAFI_FIRST=['MAH 318'];
 function getBestThumbFromImgs(imgs,order){
   for(var i=0;i<order.length;i++)if(imgs[order[i]])return imgs[order[i]];
   return null;
@@ -590,6 +591,8 @@ function getBestThumbFromImgs(imgs,order){
 function getBestThumbTyped(rec,ft){
   var imgs=getImagesForRec(rec);
   if(ft==='cabin'){
+    var em=(rec.b.EMAFI||'').split(' / ')[0].trim();
+    if(THUMB_EMAFI_FIRST.indexOf(em)>=0&&IMGS.EMAFI&&IMGS.EMAFI[em])return IMGS.EMAFI[em];
     var pf=rec.b.PROFILTER||'';
     var codes=pf.split(' / ');
     for(var i=0;i<codes.length;i++){
