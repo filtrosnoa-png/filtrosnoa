@@ -48,7 +48,7 @@ Los cambios se guardan en el archivo al instante, pero **no salen a la pagina ha
 }
 ```
 
-5. Reiniciar Claude. Antes de empezar a trabajar conviene actualizar la copia: `git -C C:\filtrosnoa pull`.
+5. Reiniciar Claude. La copia local se actualiza sola antes de cada consulta o cambio.
 
 ## Notas
 

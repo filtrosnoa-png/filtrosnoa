@@ -13,6 +13,7 @@ import os
 import re
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
@@ -47,7 +48,25 @@ def norm_rosca(s: str) -> str:
     return re.sub(r"\s+", "", str(s or "").lower().replace(",", ".").replace("*", "x"))
 
 
+_ultima_sync = 0.0
+
+
+def sincronizar() -> None:
+    """Baja la ultima version publicada antes de trabajar (como mucho cada 30 s).
+    No toca nada si hay cambios sin publicar; sin internet sigue con la copia local."""
+    global _ultima_sync
+    if time.time() - _ultima_sync < 30:
+        return
+    _ultima_sync = time.time()
+    try:
+        if not git("status", "--short", "filterEQ_data.json").stdout.strip():
+            git("pull", "--ff-only", "-q", timeout=25)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def cargar() -> list:
+    sincronizar()
     with open(DATA, encoding="utf-8") as f:
         return json.load(f)
 
@@ -489,8 +508,8 @@ def crear_registro(marca: str, codigo: str, tipo: str = "", medida1: str = "", m
 
 
 # ------------------------------------------------------------------ publicar
-def git(*args) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(REPO), *args], stdin=subprocess.DEVNULL, capture_output=True,
+def git(*args, timeout=None) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(REPO), *args], timeout=timeout, stdin=subprocess.DEVNULL, capture_output=True,
                           text=True, encoding="utf-8", errors="replace")
 
 
