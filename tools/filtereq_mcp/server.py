@@ -490,7 +490,8 @@ def crear_registro(marca: str, codigo: str, tipo: str = "", medida1: str = "", m
 
 # ------------------------------------------------------------------ publicar
 def git(*args) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True)
+    return subprocess.run(["git", "-C", str(REPO), *args], stdin=subprocess.DEVNULL, capture_output=True,
+                          text=True, encoding="utf-8", errors="replace")
 
 
 @mcp.tool()

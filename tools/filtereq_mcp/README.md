@@ -30,6 +30,9 @@ Los cambios se guardan en el archivo al instante, pero **no salen a la pagina ha
 2. Clonar el repositorio (una sola vez), por ejemplo en `C:\filtrosnoa`:
    `git clone https://github.com/filtrosnoa-png/filtrosnoa C:\filtrosnoa`
    Git va a pedir iniciar sesion en GitHub la primera vez que se publique.
+   Configurar nombre y mail (sin esto no se puede publicar):
+   `git config --global user.name "Filtros NOA"` y `git config --global user.email "TU-MAIL"`
+   Iniciar sesion en GitHub: `git -C C:\filtrosnoa push origin main` (tiene que decir "Everything up-to-date").
 3. Instalar la dependencia: `pip install -r C:\filtrosnoa\tools\filtereq_mcp\requirements.txt`
 4. En Claude (app de escritorio): Configuracion > Desarrollador > Editar configuracion, y agregar:
 
