@@ -424,6 +424,93 @@ def mover_codigo(desde: str, hacia: str, marca: str, codigo: str, forzar: bool =
     return f"Movido {m} {real}: #{i} -> #{j}\n{msg1}\n{msg2}\n" + resumen(d, i) + "\n" + resumen(d, j)
 
 
+def _num(x):
+    m = re.match(r"\s*(\d+(?:[.,]\d+)?)", str(x or ""))
+    return float(m.group(1).replace(",", ".")) if m else None
+
+
+def _rosca_cmp(x) -> str:
+    return re.sub(r"^m(?=\d)", "", norm_rosca(x).replace("-", "x").replace('"', "")).replace("nan", "")
+
+
+@mcp.tool()
+def unificar_registros(principal: str, otro: str, confirmar: bool = False, forzar: bool = False) -> str:
+    """Une dos registros que son el MISMO filtro: pasa todo lo de 'otro' a 'principal' y borra 'otro'.
+    principal / otro = # o un codigo que este solo en ese registro.
+    Sin confirmar muestra como quedaria y las diferencias, sin cambiar nada: mostrarselo a la persona
+    y repetir con confirmar=True solo si esta de acuerdo. Si medidas o rosca no coinciden, o no comparten
+    ningun codigo, pueden ser filtros distintos: no une salvo forzar=True.
+    Al unir, los # de los registros siguientes bajan uno."""
+    d = cargar()
+    i, err = resolver(d, principal)
+    if err:
+        return err
+    j, err = resolver(d, otro)
+    if err:
+        return err
+    if i == j:
+        return "Los dos son el mismo registro."
+    a, b = d[i], d[j]
+    ma, mb = a.get("m") or {}, b.get("m") or {}
+    dudas = []
+    for k, nom in (("d1", "diam. ext./largo"), ("d2", "diam. int./ancho"), ("h", "alto")):
+        x, y = _num(ma.get(k)), _num(mb.get(k))
+        if x is not None and y is not None and abs(x - y) > 3:
+            dudas.append(f"{nom}: {ma[k]} contra {mb[k]}")
+    ra, rb = _rosca_cmp(a.get("r")), _rosca_cmp(b.get("r"))
+    if ra and rb and ra != rb:
+        dudas.append(f"rosca: {a['r']} contra {b['r']}")
+    comunes = {(k, nz(c)) for k, v in a["b"].items() for c in codigos(v)} & \
+              {(k, nz(c)) for k, v in b["b"].items() for c in codigos(v)}
+    if not comunes:
+        dudas.append("no comparten ningun codigo")
+
+    nuevo = json.loads(json.dumps(a))
+    for k, v in b["b"].items():
+        lista = codigos(nuevo["b"].get(k, ""))
+        for c in codigos(v):
+            if not any(nz(c) == nz(x) for x in lista):
+                lista.append(c)
+        nuevo["b"][k] = SEP.join(lista)
+    apps = list(a.get("a") or [])
+    vistas = {n2(x) for x in apps}
+    for x in b.get("a") or []:
+        if n2(x) not in vistas:
+            apps.append(x)
+            vistas.add(n2(x))
+    nuevo["a"] = apps
+    if not nuevo.get("d"):
+        nuevo["d"] = b.get("d", "")
+    if mb and not any(ma.get(k) for k in ("d1", "d2", "h")):
+        nuevo["m"] = {**mb, "t": ma.get("t") or mb.get("t", "")}
+    elif mb and (ma.get("l1"), ma.get("l2")) == (mb.get("l1"), mb.get("l2")):
+        for k in ("d1", "d2", "h", "t"):
+            if not ma.get(k) and mb.get(k):
+                nuevo["m"][k] = mb[k]
+    if not ra and rb:
+        nuevo["r"] = b["r"]
+    if not nuevo.get("rc") and b.get("rc") and "WIX" not in a["b"]:
+        nuevo["rc"] = b["rc"]
+    mn = nuevo.get("m") or {}
+    descartadas = {str(mb.get(k)) for k in ("d1", "d2", "h") if mb.get(k)} - {str(mn.get(k)) for k in ("d1", "d2", "h")}
+    agregar_tokens(nuevo, [t for v in nuevo["b"].values() for c in codigos(v) for t in tokens_codigo(c)])
+    agregar_tokens(nuevo, [t for t in b.get("q", "").split("|") if t not in descartadas])
+    agregar_tokens(nuevo, [str(mn[k]) for k in ("d1", "d2", "h") if mn.get(k)])
+
+    aviso = ("\nATENCION, pueden ser filtros distintos: " + "; ".join(dudas) + ".") if dudas else ""
+    if dudas and not forzar:
+        return ("NO unificado." + aviso + "\nVerificar en catalogo. Si igual son el mismo filtro, repetir con forzar=True.\n" +
+                resumen(d, i, True) + "\n" + resumen(d, j, True))
+    if not confirmar:
+        return (f"VISTA PREVIA (no se cambio nada){aviso}\nQuedaria:\n" + resumen([nuevo], 0, True).replace("#0", f"#{i}", 1) +
+                f"\nSe borraria: " + resumen(d, j) + "\nPara hacerlo, repetir con confirmar=True.")
+    d[i] = nuevo
+    del d[j]
+    guardar(d)
+    pos = i - 1 if j < i else i
+    return f"Unificado: #{j} paso a formar parte de este registro ({len(d)} registros en total).{aviso}\n" + resumen(d, pos, True)
+
+
 @mcp.tool()
 def fijar_campo(ref: str, campo: str, valor: str) -> str:
     """Cambia un dato de un registro. campo: 'd1' (diam. ext./largo), 'd2' (diam. int./ancho), 'h' (alto),

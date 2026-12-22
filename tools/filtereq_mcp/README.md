@@ -15,6 +15,7 @@ Los tokens se gastan unicamente cuando le pedis algo a Claude.
 | `agregar_codigo` | Agrega un codigo. LANSS sin guion; WIX con `reemplaza_a` pone el nuevo primero. Rechaza duplicados de la misma marca salvo `forzar=True` |
 | `quitar_codigo` | Quita un codigo y limpia los tokens de busqueda |
 | `mover_codigo` | Mueve un codigo de un registro a otro (todo o nada) |
+| `unificar_registros` | Une dos registros del mismo filtro. Primero muestra como quedaria; frena si medidas, rosca o codigos no coinciden |
 | `fijar_campo` | Medidas (`d1`, `d2`, `h`), `rosca`, `descripcion`, `tipo` |
 | `agregar_aplicacion` | Agrega el texto de vehiculos que se ve bajo el filtro |
 | `crear_registro` | Crea un registro nuevo con su primer codigo |
