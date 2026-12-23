@@ -560,6 +560,7 @@ let currentPage=1,filteredData=[],activeBrands=new Set(),openCard=null,lastQuery
 const cardImgBrand=new WeakMap(); // foto elegida, por registro (no por posicion)
 
 function getFilterType(rec){
+  if(/^WS\d/.test(rec.b.WIX||'')) return 'kit';
   var all=[rec.b.EMAFI||'',rec.b.PROFILTER||'',rec.b.MAXFIL||''].join(' ').toUpperCase();
   if(/MAH[ ]?\d|MHC[ ]?\d|CF-/.test(all)) return 'cabin';
   if(/EAM[ ]?\d|AF-|EFPA/.test(all)) return 'air';
@@ -579,6 +580,7 @@ function isTubularAir(rec){
   return t.indexOf('redondo')>=0||t.indexOf('tubular')>=0||t.indexOf('cilindr')>=0;
 }
 var FTYPE={
+  kit:  {l:'Kit',       e:'\u{1F4E6}',c:'#e879f9',bg:'rgba(232,121,249,.1)',bb:'rgba(232,121,249,.3)'},
   cabin:{l:'Habitaculo',e:'\u{1F4A8}',c:'#38bdf8',bg:'rgba(56,189,248,.1)',bb:'rgba(56,189,248,.3)'},
   air:  {l:'Aire',      e:'\u{1F4A8}',c:'#1ec98a',bg:'rgba(30,201,138,.1)',bb:'rgba(30,201,138,.3)'},
   fuel: {l:'Combustible',e:'\u26FD',   c:'#fb923c',bg:'rgba(251,146,60,.1)', bb:'rgba(251,146,60,.3)'},
@@ -1087,7 +1089,7 @@ function toggle(idx){openCard=openCard===idx?null:idx;renderPage()}
 function gp(p){currentPage=p;openCard=null;renderPage();window.scrollTo({top:0,behavior:'smooth'})}
 console.log('FilterEQ version 116 - busqueda muestra solo codigo exacto (con link para ver similares)');
 document.getElementById('stats').innerHTML='Cargando catálogo...';
-fetch('filterEQ_data.json?v=75').then(function(r){
+fetch('filterEQ_data.json?v=76').then(function(r){
   if(!r.ok) throw new Error('HTTP '+r.status);
   return r.json();
 }).then(function(data){
@@ -1095,7 +1097,7 @@ fetch('filterEQ_data.json?v=75').then(function(r){
   buildIndex();
   renderPills();renderPage();
   // Motor y año: archivo aparte; si falla, la app sigue igual que siempre
-  fetch('filterEQ_motor.json?v=9').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(m){
+  fetch('filterEQ_motor.json?v=10').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(m){
     MOTOR=m;buildIndex();
     if(lastQuery&&openCard===null&&currentPage===1&&!msActive) doSearch();
   }).catch(function(e){console.error('Error cargando filterEQ_motor.json', e);});
