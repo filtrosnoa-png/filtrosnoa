@@ -550,7 +550,7 @@ const BC={EMAFI:'#f0a500',MAXFIL:'#3a7ffc',PROFILTER:'#1ec98a',WIX:'#e0534a',MAN
 const IMG_BRANDS=['EMAFI','PROFILTER','MAXFIL','WIX','FARO','WEGA'];
 const PAGE_SIZE=30;
 let currentPage=1,filteredData=[],activeBrands=new Set(),openCard=null,lastQuery='';
-const cardImgBrand={};
+const cardImgBrand=new WeakMap(); // foto elegida, por registro (no por posicion)
 
 function getFilterType(rec){
   var all=[rec.b.EMAFI||'',rec.b.PROFILTER||'',rec.b.MAXFIL||''].join(' ').toUpperCase();
@@ -941,8 +941,7 @@ var _simQuery='',_showSimilar=false,_hiddenSim=0;
 function clearSearch(){document.getElementById('searchInput').value='';doSearch();document.getElementById('searchInput').focus()}
 
 function switchImgBrand(cid,brand){
-  cardImgBrand[cid]=brand;
-  const card=document.querySelector(`[data-cid="${cid}"]`);if(!card||!card._rec)return;
+  const card=document.querySelector(`[data-cid="${cid}"]`);if(!card||!card._rec)return;cardImgBrand.set(card._rec,brand);
   const bi=IMGS[brand];let src=null;
   if(bi&&card._rec.b[brand])for(const c of card._rec.b[brand].split(' / '))if(bi[c.trim()]){src=bi[c.trim()];break}
   const img=card.querySelector('.detail-img img'),ph=card.querySelector('.detail-img .no-img');
@@ -1002,7 +1001,7 @@ function renderPage(){
 
     let body='';
     if(isOpen){
-      const ab=cardImgBrand[cid]||(imgBrands[0]||'');const curSrc=recImgs[ab]||null;
+      const sel=cardImgBrand.get(rec);const ab=(sel&&recImgs[sel])?sel:(imgBrands.find(b=>recImgs[b]===thumbSrc)||imgBrands[0]||'');const curSrc=recImgs[ab]||null;
       const tabsHtml=imgBrands.length>1?`<div class="img-tabs">${imgBrands.map(b=>{const co=BC[b]||'#888',a=b===ab;return`<button class="img-tab${a?' active':''}" data-brand="${b}" style="${a?`background:${co};color:#fff;border-color:${co}`:''}" onclick="event.stopPropagation();switchImgBrand('${cid}','${b}')">${esc(b)}</button>`}).join('')}</div>`:'';
       const imgHtml=curSrc?`<div class="detail-img"><img src="${curSrc}" alt="Filtro" loading="lazy"></div>`:`<div class="detail-img"><span class="no-img">🔧</span></div>`;
       const blocks=bkeys.map(b=>{const co=BC[b]||'#888',isM=mb.includes(b);return`<div class="brand-block${isM?' matched':''}" style="border-left-color:${co};--mc:${co}"><div class="blabel" style="color:${co}">${esc(b)}${isM?' ✓':''}</div><div class="bvalue">${hlCode(rec.b[b],lastQuery)}</div></div>`}).join('');
@@ -1035,7 +1034,7 @@ function toggle(idx){openCard=openCard===idx?null:idx;renderPage()}
 function gp(p){currentPage=p;openCard=null;renderPage();window.scrollTo({top:0,behavior:'smooth'})}
 console.log('FilterEQ version 116 - busqueda muestra solo codigo exacto (con link para ver similares)');
 document.getElementById('stats').innerHTML='Cargando catálogo...';
-fetch('filterEQ_data.json?v=68').then(function(r){
+fetch('filterEQ_data.json?v=69').then(function(r){
   if(!r.ok) throw new Error('HTTP '+r.status);
   return r.json();
 }).then(function(data){
