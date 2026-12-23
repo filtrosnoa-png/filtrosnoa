@@ -158,6 +158,12 @@ main{flex:1;padding:16px 20px;max-width:1400px;width:100%;margin:0 auto}
 .mot th:last-child,.mot td:last-child{padding-right:0;white-space:nowrap;width:1%}
 .mot tr.ok td{color:#93c5fd;font-weight:600}
 .mot .solo{display:inline-block;margin-left:6px;font-size:10px;color:var(--accent,#f0a500);white-space:nowrap}
+.prop-pill{display:inline-flex;align-items:center;gap:7px;padding:5px 10px;border-radius:8px;border:1px solid;font-size:14px;font-weight:700;color:var(--text)}
+.prop-pill .pl{font-size:10px;font-weight:700;letter-spacing:.4px}
+.brands-grid.propias .bvalue{font-size:16px;font-weight:700}
+.sin-lista{font-size:11px;font-weight:700;padding:5px 9px;border-radius:8px;border:1px dashed var(--border2);color:var(--muted2);align-self:center}
+.equiv-mas{padding:0 14px 12px}
+.equiv-mas summary{cursor:pointer;padding:8px 0;font-size:13px;opacity:.8}
 .mot-mas summary{cursor:pointer;font-size:12px;color:var(--muted2);padding:8px 0}
 .al-item mark{background:rgba(58,127,252,.2);color:#93c5fd}
 mark{background:rgba(240,192,48,.25);color:var(--accent);border-radius:2px;padding:0 1px}
@@ -982,7 +988,8 @@ function doSearch(){
       }
       x._s=best;x._ld=best===3?(x.im?(x.im.solo?1:0):2):ld;
     });
-    filteredData.sort(function(a,b){return (a._s-b._s)||(a._ld-b._ld)||(a.entry.i-b.entry.i);});
+    filteredData.forEach(function(x){x._fl=esVehiculo(raw,x.mb)&&!codPropios(x.entry.rec).hay?1:0;});
+    filteredData.sort(function(a,b){return (a._fl-b._fl)||(a._s-b._s)||(a._ld-b._ld)||(a.entry.i-b.entry.i);});
     if(raw!==_simQuery){_simQuery=raw;_showSimilar=false;}
     var exN=filteredData.filter(function(x){return x._s===0;}).length;
     if(exN>0&&exN<filteredData.length&&!_showSimilar){_hiddenSim=filteredData.length-exN;filteredData=filteredData.filter(function(x){return x._s===0;});}
@@ -1003,6 +1010,19 @@ function switchImgBrand(cid,brand){
   card.querySelectorAll('.img-tab').forEach(t=>{const a=t.dataset.brand===brand;t.classList.toggle('active',a);t.style.background=a?BC[brand]||'#888':'';t.style.color=a?'#fff':'';t.style.borderColor=a?BC[brand]||'#888':'var(--border2)';});
 }
 
+// Marcas que vende Filtros NOA: en las búsquedas por vehículo van adelante; las demás quedan plegadas como equivalencias
+const PROPIAS=['WIX','EMAFI','MAXFIL','PROFILTER','FARO'];
+// filterEQ_lista.json (tools/lista_codigos.py): que codigos estan en la lista del sistema
+let FUERA=new Set(),MAS=new Set();
+const nLista=(b,c)=>b+'|'+norm(c).replace(/\//g,'');
+function codPropios(rec){
+  const r={};let hay=false;const cs=b=>String(rec.b[b]||'').split(' / ').map(c=>c.trim()).filter(Boolean);
+  PROPIAS.forEach(b=>{const l=cs(b).filter(c=>!FUERA.has(nLista(b,c)));if(l.length){r[b]=l;hay=true}});
+  if(!hay)Object.keys(rec.b).forEach(b=>{const l=cs(b).filter(c=>MAS.has(nLista(b,c)));if(l.length){r[b]=l;hay=true}});
+  if(!hay)PROPIAS.forEach(b=>{const l=cs(b);if(l.length)r[b]=l});
+  return{c:r,hay};
+}
+const esVehiculo=(q,mb)=>!!q&&(!mb.length||!/\d/.test(q)); // sin numeros ("scania", "hilux") es un vehiculo, no un codigo
 function renderPage(){
   const main=document.getElementById('main'),pag=document.getElementById('pagination');
   if(!filteredData.length&&!lastQuery&&!activeBrands.size){hideMaestraBtn();
@@ -1041,25 +1061,32 @@ function renderPage(){
     const pborder=isTubularAir(rec)?['WIX','MAXFIL','EMAFI'].concat(BORDER.filter(b=>!['WIX','MAXFIL','EMAFI'].includes(b))):((ft0==='fuel'||ft0==='oil'||ft0==='hydraulic')?['WIX','MAXFIL','EMAFI','PROFILTER'].concat(BORDER.filter(b=>!['WIX','MAXFIL','EMAFI','PROFILTER'].includes(b))):BORDER);
     const bkeys=pborder.filter(b=>rec.b[b]);
     const ms1=im&&!mb.length&&im.solo?im:null; // dato de un solo catalogo: titular con el codigo de ese catalogo
-    const pb=ms1?ms1.b:bkeys[0],pc=ms1?ms1.c.trim():(rec.b[pb]?.split(' / ')[0]||''),pcolor=BC[pb]||'#888';
-    const applic=(im&&!mb.length?im.f.slice(0,4).filter(Boolean).join(' ')+(im.solo?' · según '+im.b:''):'')||rec.a?.[0]||'',isOpen=openCard===gi;
+    const cp=codPropios(rec),propias=pborder.filter(b=>cp.c[b]),porApp=esVehiculo(lastQuery,mb)&&propias.length>0;
+    // si WIX no confirma el vehiculo, titular con otra marca propia antes que con WIX
+    const otraCab=porApp&&ms1&&!(cp.c[ms1.b]||[]).includes(ms1.c.trim()),cab=otraCab?(propias.find(b=>b!=='WIX')||propias[0]):porApp?propias[0]:bkeys[0];
+    const pb=ms1&&!otraCab?ms1.b:cab,pc=ms1&&!otraCab?ms1.c.trim():(porApp?cp.c[pb][0]:rec.b[pb]?.split(' / ')[0]||''),pcolor=BC[pb]||'#888';
+    const applic=(im&&!mb.length?im.f.slice(0,4).filter(Boolean).join(' ')+(im.solo?(otraCab?' · WIX no lo confirma':' · según '+im.b):''):'')||rec.a?.[0]||'',isOpen=openCard===gi;
     const recImgs=getImagesForRec(rec),imgBrands=Object.keys(recImgs),thumbSrc=getBestThumb(rec);
 
     let matchInfo='';
     if(msActive&&typeof mdiff!=='undefined'){
       var proxStr=mdiff===0?'exacto':'\xb1'+mdiff.toFixed(0)+'mm';
       matchInfo='<div class="match-source"><span class="mlabel">Medida:</span><span class="prox-badge">'+mdim+'mm ('+proxStr+')</span></div>';
-    } else if(lastQuery){const om=mb.filter(b=>b!==pb);if(om.length)matchInfo=`<div class="match-source"><span class="mlabel">en:</span>${om.map(b=>`<span class="match-tag" style="background:${BC[b]||'#888'}18;color:${BC[b]||'#888'};border:1px solid ${BC[b]||'#888'}33">${esc(b)}</span>`).join('')}</div>`;else if(ir)matchInfo='<div class="match-source"><span class="mlabel">en:</span><span class="match-tag" style="background:rgba(251,146,60,.15);color:#fb923c;border:1px solid rgba(251,146,60,.4)">Rosca</span></div>';else if(ia&&!mb.length)matchInfo=`<div class="match-source"><span class="mlabel">en:</span><span class="match-tag" style="background:#3a7ffc18;color:#3a7ffc;border:1px solid #3a7ffc33">Vehículo</span></div>`;}
+    } else if(lastQuery){const om=mb.filter(b=>b!==pb&&(!porApp||PROPIAS.includes(b)));if(om.length)matchInfo=`<div class="match-source"><span class="mlabel">en:</span>${om.map(b=>`<span class="match-tag" style="background:${BC[b]||'#888'}18;color:${BC[b]||'#888'};border:1px solid ${BC[b]||'#888'}33">${esc(b)}</span>`).join('')}</div>`;else if(ir)matchInfo='<div class="match-source"><span class="mlabel">en:</span><span class="match-tag" style="background:rgba(251,146,60,.15);color:#fb923c;border:1px solid rgba(251,146,60,.4)">Rosca</span></div>';else if(ia&&!mb.length)matchInfo=`<div class="match-source"><span class="mlabel">en:</span><span class="match-tag" style="background:#3a7ffc18;color:#3a7ffc;border:1px solid #3a7ffc33">Vehículo</span></div>`;}
 
     const pvBrands=[...new Set([...mb,...bkeys])].filter(b=>b!==pb).slice(0,5);
     const pv=pvBrands.map(b=>{const co=BC[b]||'#888',v=rec.b[b]?.split(' / ')[0]||'',isM=mb.includes(b);return`<span class="mini-pill" style="${isM?`border-color:${co}55;background:${co}12`:''}"><span class="dot" style="background:${co}"></span>${esc(b)}: ${hlCode(v,lastQuery)}</span>`}).join('');
 
+    const pvProp=propias.map(b=>{const co=BC[b]||'#888',cs=cp.c[b].filter(c=>b!==pb||c!==pc);return cs.length?`<span class="prop-pill" style="border-color:${co}66;background:${co}14"><span class="pl" style="color:${co}">${esc(b)}</span>${esc(cs.slice(0,3).join(' / '))}${cs.length>3?' +'+(cs.length-3):''}</span>`:''}).join('');
     let body='';
     if(isOpen){
       const sel=cardImgBrand.get(rec);const ab=(sel&&recImgs[sel])?sel:(imgBrands.find(b=>recImgs[b]===thumbSrc)||imgBrands[0]||'');const curSrc=recImgs[ab]||null;
       const tabsHtml=imgBrands.length>1?`<div class="img-tabs">${imgBrands.map(b=>{const co=BC[b]||'#888',a=b===ab;return`<button class="img-tab${a?' active':''}" data-brand="${b}" style="${a?`background:${co};color:#fff;border-color:${co}`:''}" onclick="event.stopPropagation();switchImgBrand('${cid}','${b}')">${esc(b)}</button>`}).join('')}</div>`:'';
       const imgHtml=curSrc?`<div class="detail-img"><img src="${curSrc}" alt="Filtro" loading="lazy"></div>`:`<div class="detail-img"><span class="no-img">🔧</span></div>`;
-      const blocks=bkeys.map(b=>{const co=BC[b]||'#888',isM=mb.includes(b);return`<div class="brand-block${isM?' matched':''}" style="border-left-color:${co};--mc:${co}"><div class="blabel" style="color:${co}">${esc(b)}${isM?' ✓':''}</div><div class="bvalue">${hlCode(rec.b[b],lastQuery)}</div></div>`}).join('');
+      const bloque=(b,v)=>{const co=BC[b]||'#888',isM=mb.includes(b);return`<div class="brand-block${isM?' matched':''}" style="border-left-color:${co};--mc:${co}"><div class="blabel" style="color:${co}">${esc(b)}${isM?' ✓':''}</div><div class="bvalue">${hlCode(v,lastQuery)}</div></div>`};
+      const otras=porApp?bkeys.map(b=>[b,rec.b[b].split(' / ').map(c=>c.trim()).filter(c=>c&&!(cp.c[b]||[]).includes(c)).join(' / ')]).filter(x=>x[1]):[];
+      const blocks=(porApp?propias.map(b=>[b,cp.c[b].join(' / ')]):bkeys.map(b=>[b,rec.b[b]])).map(x=>bloque(...x)).join('');
+      const equiv=otras.length?`<details class="equiv-mas" onclick="event.stopPropagation()"><summary>Ver equivalencias con otros códigos (${otras.length} marca${otras.length>1?'s':''})</summary><div class="brands-grid">${otras.map(x=>bloque(...x)).join('')}</div></details>`:'';
       const secBadgeColors={'ELEMENTOS FILTRANTES PARA AIRE (LINEA PESADA)':'#38bdf8','ELEMENTOS FILTRANTES PARA COMBUSTIBLE (CARTUCHOS)':'#fb923c','ELEMENTOS FILTRANTES PARA ACEITE (CARTUCHOS)':'#f0c030'};
       const secColor=secBadgeColors[rec.s]||'#94a3b8';
       const descHtml=rec.d?`<div class="detail-desc">
@@ -1070,7 +1097,7 @@ function renderPage(){
       const fila=x=>`<tr${x.ok?' class="ok"':''}><td>${esc(x.f[0])} ${esc(x.f[1])}</td><td>${esc(x.f[2])||'–'}${x.solo?`<span class="solo">solo ${esc(x.b)}</span>`:''}</td><td>${esc(x.f[3])||'–'}</td></tr>`;
       const tabla=l=>`<table class="mot"><thead><tr><th>Vehículo</th><th>Motor</th><th>Año</th></tr></thead><tbody>${l.map(fila).join('')}</tbody></table>`;
       const mot=mf.length?`<div class="applic-list" onclick="event.stopPropagation()"><div class="al-label">🔧 Motor y año</div>${tabla(mf.slice(0,8))}${mf.length>8?`<details class="mot-mas"><summary>Ver los otros ${mf.length-8}</summary>${tabla(mf.slice(8))}</details>`:''}</div>`:'';
-      body='<div class="card-body">'+tabsHtml+'<div class="detail-top">'+imgHtml+'<div class="brands-grid">'+blocks+'</div></div>'+(rec.m?renderMedidas(rec.m,true):'')+(rec.r?'<div style="padding:0 14px 10px">'+renderRosca(rec.r,rec.rc)+'</div>':'')+descHtml+mot+al+'</div>';
+      body='<div class="card-body">'+tabsHtml+'<div class="detail-top">'+imgHtml+'<div class="brands-grid'+(porApp?' propias':'')+'">'+blocks+'</div></div>'+equiv+(rec.m?renderMedidas(rec.m,true):'')+(rec.r?'<div style="padding:0 14px 10px">'+renderRosca(rec.r,rec.rc)+'</div>':'')+descHtml+mot+al+'</div>';
     }
 
     var ft=ft0;
@@ -1081,7 +1108,7 @@ function renderPage(){
     html+=`<div class="card${isOpen?' open':''}" data-cid="${cid}" onclick="toggle(${gi})">
       <div class="card-top">${thumbHtml}<div class="card-info"><span class="source-badge" style="background:${pcolor}22;color:${pcolor};border:1px solid ${pcolor}44">${esc(pb)}</span>` + ftBadge(ft) + `<div class="main-code" style="color:${pcolor}">${hlCode(pc,lastQuery)}</div>${applic?`<div class="applic">${ia&&!mb.length?hlText(applic,lastQuery):esc(applic)}</div>`:''}${matchInfo}</div><svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg></div>
       ${rec.m?renderMedidas(rec.m):""}${rec.r?'<div style="padding:0 12px 6px">'+renderRosca(rec.r,rec.rc)+'</div>':""}
-      <div class="preview-row">${pv}</div>${body}</div>`;
+      <div class="preview-row">${porApp?(cp.hay?'':'<span class="sin-lista">Fuera de lista</span>')+pvProp:pv}</div>${body}</div>`;
   });
   html+='</div>';main.innerHTML=html;
   document.querySelectorAll('.card[data-cid]').forEach((el,idx)=>{el._rec=slice[idx]?.entry?.rec});
@@ -1105,6 +1132,10 @@ fetch('filterEQ_data.json?v=78').then(function(r){
     MOTOR=m;buildIndex();
     if(lastQuery&&openCard===null&&currentPage===1&&!msActive) doSearch();
   }).catch(function(e){console.error('Error cargando filterEQ_motor.json', e);});
+  fetch('filterEQ_lista.json?v=1').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(l){
+    [['fuera',FUERA],['mas',MAS]].forEach(function(p){Object.entries(l[p[0]]).forEach(function(e){e[1].forEach(function(c){p[1].add(e[0]+'|'+c);});});});
+    if(lastQuery&&openCard===null&&currentPage===1&&!msActive) doSearch();
+  }).catch(function(e){console.error('Error cargando filterEQ_lista.json', e);});
   // Las imágenes se cargan aparte, en segundo plano, para que la búsqueda
   // esté disponible de inmediato sin esperar los ~23MB de fotos.
   fetch('filterEQ_imgs.json?v=72').then(function(r){
