@@ -1044,7 +1044,7 @@ fetch('filterEQ_data.json?v=68').then(function(r){
   renderPills();renderPage();
   // Las imágenes se cargan aparte, en segundo plano, para que la búsqueda
   // esté disponible de inmediato sin esperar los ~23MB de fotos.
-  fetch('filterEQ_imgs.json?v=70').then(function(r){
+  fetch('filterEQ_imgs.json?v=71').then(function(r){
     if(!r.ok) throw new Error('HTTP '+r.status);
     return r.json();
   }).then(function(imgs){
