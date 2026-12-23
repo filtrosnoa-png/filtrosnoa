@@ -35,8 +35,10 @@ ALIAS_MARCA = {
 
 
 def n2(s: str) -> str:
-    """Normaliza un codigo: sin espacios, guiones, puntos ni barras; mayusculas."""
-    return re.sub(r"[\s\-\./]", "", str(s)).upper()
+    """Normaliza un codigo: sin espacios, guiones, puntos ni barras; mayusculas.
+    El numero final entre parentesis de WIX/Mann cambia con el tiempo y no cuenta: WA11150 (10) = WA11150."""
+    s = re.sub(r"(?<=[A-Za-z0-9])\s*\(\s*\d+\s*\)\s*$", "", str(s))
+    return re.sub(r"[\s\-\./]", "", s).upper()
 
 
 def nz(s: str) -> str:

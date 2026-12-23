@@ -870,7 +870,7 @@ function clearMedidaSearch(){
   renderPage();
   document.getElementById('stats').innerHTML='Total: <strong>'+DATA.length.toLocaleString()+'</strong>';
 }
-function norm(s){return String(s||'').replace(/[\s\-\.]/g,'').toUpperCase()}
+function norm(s){return String(s||'').replace(/([a-z0-9])\s*\(\s*\d+\s*\)\s*$/i,'$1').replace(/[\s\-\.]/g,'').toUpperCase()} // WA11150 (10) = WA11150
 function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 function hlCode(text,q){if(!q)return esc(text);const qn=norm(q);if(!qn)return esc(text);return esc(text).replace(new RegExp(qn.split('').join('[\\s\\-\\.]*'),'gi'),m=>`<mark>${m}</mark>`)}
 function hlText(text,q){if(!q)return esc(text);return esc(text).replace(new RegExp(esc(q).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),m=>`<mark>${m}</mark>`)}
@@ -1086,7 +1086,7 @@ function toggle(idx){openCard=openCard===idx?null:idx;renderPage()}
 function gp(p){currentPage=p;openCard=null;renderPage();window.scrollTo({top:0,behavior:'smooth'})}
 console.log('FilterEQ version 116 - busqueda muestra solo codigo exacto (con link para ver similares)');
 document.getElementById('stats').innerHTML='Cargando catálogo...';
-fetch('filterEQ_data.json?v=69').then(function(r){
+fetch('filterEQ_data.json?v=70').then(function(r){
   if(!r.ok) throw new Error('HTTP '+r.status);
   return r.json();
 }).then(function(data){
@@ -1094,7 +1094,7 @@ fetch('filterEQ_data.json?v=69').then(function(r){
   buildIndex();
   renderPills();renderPage();
   // Motor y año: archivo aparte; si falla, la app sigue igual que siempre
-  fetch('filterEQ_motor.json?v=4').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(m){
+  fetch('filterEQ_motor.json?v=5').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(m){
     MOTOR=m;buildIndex();
     if(lastQuery&&openCard===null&&currentPage===1&&!msActive) doSearch();
   }).catch(function(e){console.error('Error cargando filterEQ_motor.json', e);});
