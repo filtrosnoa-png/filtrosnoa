@@ -560,7 +560,7 @@ let currentPage=1,filteredData=[],activeBrands=new Set(),openCard=null,lastQuery
 const cardImgBrand=new WeakMap(); // foto elegida, por registro (no por posicion)
 
 function getFilterType(rec){
-  if(/^WS\d/.test(rec.b.WIX||'')) return 'kit';
+  if(/^El kit trae/.test(rec.d||'')) return 'kit';
   var all=[rec.b.EMAFI||'',rec.b.PROFILTER||'',rec.b.MAXFIL||''].join(' ').toUpperCase();
   if(/MAH[ ]?\d|MHC[ ]?\d|CF-/.test(all)) return 'cabin';
   if(/EAM[ ]?\d|AF-|EFPA/.test(all)) return 'air';
