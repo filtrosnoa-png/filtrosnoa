@@ -1036,7 +1036,7 @@ function renderPage(){
     } else if(lastQuery){const om=mb.filter(b=>b!==pb);if(om.length)matchInfo=`<div class="match-source"><span class="mlabel">en:</span>${om.map(b=>`<span class="match-tag" style="background:${BC[b]||'#888'}18;color:${BC[b]||'#888'};border:1px solid ${BC[b]||'#888'}33">${esc(b)}</span>`).join('')}</div>`;else if(ir)matchInfo='<div class="match-source"><span class="mlabel">en:</span><span class="match-tag" style="background:rgba(251,146,60,.15);color:#fb923c;border:1px solid rgba(251,146,60,.4)">Rosca</span></div>';else if(ia&&!mb.length)matchInfo=`<div class="match-source"><span class="mlabel">en:</span><span class="match-tag" style="background:#3a7ffc18;color:#3a7ffc;border:1px solid #3a7ffc33">Vehículo</span></div>`;}
 
     const pvBrands=[...new Set([...mb,...bkeys])].filter(b=>b!==pb).slice(0,5);
-    const pv=pvBrands.map(b=>{const co=BC[b]||'#888',v=rec.b[b]?.split(' / ')[0]||'',isM=mb.includes(b);return`<span class="mini-pill" style="${isM?`border-color:${co}55;background:${co}12`:''}"<span class="dot" style="background:${co}"></span>${esc(b)}: ${hlCode(v,lastQuery)}</span>`}).join('');
+    const pv=pvBrands.map(b=>{const co=BC[b]||'#888',v=rec.b[b]?.split(' / ')[0]||'',isM=mb.includes(b);return`<span class="mini-pill" style="${isM?`border-color:${co}55;background:${co}12`:''}"><span class="dot" style="background:${co}"></span>${esc(b)}: ${hlCode(v,lastQuery)}</span>`}).join('');
 
     let body='';
     if(isOpen){
