@@ -878,6 +878,8 @@ function hlCode(text,q){if(!q)return esc(text);const qn=norm(q);if(!qn)return es
 function hlText(text,q){if(!q)return esc(text);return esc(text).replace(new RegExp(esc(q).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),m=>`<mark>${m}</mark>`)}
 
 function getImagesForRec(rec){
+  // kits WIX en caja: una sola foto para todos (los SC vienen sin caja)
+  if(/^El kit trae/.test(rec.d||'')&&!/ SC$/.test(rec.b.WIX||'')&&IMGS.WIX&&IMGS.WIX['KIT WIX BOX'])return{WIX:IMGS.WIX['KIT WIX BOX']};
   const r={};for(const b of IMG_BRANDS){const bi=IMGS[b];if(!bi||!rec.b[b])continue;for(const c of rec.b[b].split(' / '))if(bi[c.trim()]){r[b]=bi[c.trim()];break}}return r;
 }
 function getBestThumb(rec){return getBestThumbTyped(rec,getFilterType(rec));}
@@ -1103,7 +1105,7 @@ fetch('filterEQ_data.json?v=76').then(function(r){
   }).catch(function(e){console.error('Error cargando filterEQ_motor.json', e);});
   // Las imágenes se cargan aparte, en segundo plano, para que la búsqueda
   // esté disponible de inmediato sin esperar los ~23MB de fotos.
-  fetch('filterEQ_imgs.json?v=71').then(function(r){
+  fetch('filterEQ_imgs.json?v=72').then(function(r){
     if(!r.ok) throw new Error('HTTP '+r.status);
     return r.json();
   }).then(function(imgs){
