@@ -1132,7 +1132,7 @@ fetch('filterEQ_data.json?v=78').then(function(r){
     MOTOR=m;buildIndex();
     if(lastQuery&&openCard===null&&currentPage===1&&!msActive) doSearch();
   }).catch(function(e){console.error('Error cargando filterEQ_motor.json', e);});
-  fetch('filterEQ_lista.json?v=1').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(l){
+  fetch('filterEQ_lista.json?v=2').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(l){
     [['fuera',FUERA],['mas',MAS]].forEach(function(p){Object.entries(l[p[0]]).forEach(function(e){e[1].forEach(function(c){p[1].add(e[0]+'|'+c);});});});
     if(lastQuery&&openCard===null&&currentPage===1&&!msActive) doSearch();
   }).catch(function(e){console.error('Error cargando filterEQ_lista.json', e);});

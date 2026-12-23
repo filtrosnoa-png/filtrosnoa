@@ -9,7 +9,8 @@ from pathlib import Path
 import openpyxl
 RAIZ = Path(__file__).resolve().parents[1]
 PROPIAS = {'WIX': 'WIX', 'EMAFI': 'EMAFI', 'MAXFIL': 'MAXFIL', 'PROFILTER': 'PRO FILTER', 'FARO': 'FARO'}
-OTRAS = {'MANN': 'MANN FILTER', 'DONALDSON': 'DONALDSON', 'FLEETGUARD': 'FLEETGUARD', 'MARENO': 'MARENO',
+# Mann no se destaca por pedido de Filtros NOA (dic 2026), aunque este en la lista
+OTRAS = {'DONALDSON': 'DONALDSON', 'FLEETGUARD': 'FLEETGUARD', 'MARENO': 'MARENO',
          'RUTAFIL': 'RUTAFIL', 'PICBORG': 'PICBORG', 'HENGST': 'HENGST', 'RACOR': 'RACOR PARKER'}
 def n(s): return re.sub(r'[\s\-./]', '', re.sub(r'(?<=\w)\s*\(\s*\d+\s*\)\s*$', '', str(s))).upper()
 hoja = openpyxl.load_workbook(sys.argv[1], data_only=True, read_only=True).worksheets[0]
