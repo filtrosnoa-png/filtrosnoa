@@ -1109,8 +1109,10 @@ document.getElementById('searchInput').addEventListener('input',doSearch);
 
 // ── BÚSQUEDA MAESTRA con Gemini ──
 var maestraQuery = '';
+var MAESTRA_ACTIVA = false; // apagada hasta tener la clave guardada fuera de la pagina
 
 function showMaestraBtn(query) {
+  if (!MAESTRA_ACTIVA) return;
   maestraQuery = query;
   var wrap = document.getElementById('maestra-wrap');
   var result = document.getElementById('maestra-result');
@@ -1310,12 +1312,8 @@ async function busquedaMaestra() {
     else return;
   }
 
-  /* ============================================================
-     PONE TU CLAVE DE GROQ ACA (entre las comillas).
-     La sacas gratis en https://console.groq.com/keys
-     (empieza con "gsk_")
-     ============================================================ */
-  var GROQ_KEY = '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';
+  // La clave NO va aca: esta pagina es publica. Tiene que quedar en un servidor aparte.
+  var GROQ_KEY = '';
   var GROQ_MODEL = 'groq/compound-mini';
   GROQ_KEY = (GROQ_KEY || '').trim();
 
