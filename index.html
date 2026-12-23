@@ -157,6 +157,7 @@ main{flex:1;padding:16px 20px;max-width:1400px;width:100%;margin:0 auto}
 .mot td{padding:4px 8px 4px 0;border-top:1px solid var(--border);vertical-align:top}
 .mot th:last-child,.mot td:last-child{padding-right:0;white-space:nowrap;width:1%}
 .mot tr.ok td{color:#93c5fd;font-weight:600}
+.mot .solo{display:inline-block;margin-left:6px;font-size:10px;color:var(--accent,#f0a500);white-space:nowrap}
 .mot-mas summary{cursor:pointer;font-size:12px;color:var(--muted2);padding:8px 0}
 .al-item mark{background:rgba(58,127,252,.2);color:#93c5fd}
 mark{background:rgba(240,192,48,.25);color:var(--accent);border-radius:2px;padding:0 1px}
@@ -889,18 +890,19 @@ function motorAnios(a){
 }
 function motorDeRec(rec){
   const v=new Set(),out=[];
-  // fuente: Emafi; si no tiene, Wega ("W:"); si no, Mann ("M:")
+  // fuente: Emafi; si no tiene, Wega ("W:"); si no, Mann ("M:"). WIX ("X:") agrega lo que falta.
+  // f[4]===1: WIX tiene ficha de este filtro y NO pone ese vehiculo
   let filas=[];
-  for(const [b,p] of [['EMAFI',''],['WEGA','W:'],['MANN','M:']]){
-    String(rec.b[b]||'').split(' / ').forEach(c=>{filas=filas.concat(MOTOR[p+c.toUpperCase().replace(/[\s\-.\/]/g,'')]||[])});
-    if(filas.length)break;
-  }
-  filas.forEach(f=>{
-    const k=f.join('|');if(v.has(k))return;v.add(k);
+  const leer=(b,p)=>String(rec.b[b]||'').split(' / ').forEach(c=>(MOTOR[p+c.toUpperCase().replace(/[\s\-.\/]/g,'')]||[]).forEach(f=>filas.push({f,b,c})));
+  for(const [b,p] of [['EMAFI',''],['WEGA','W:'],['MANN','M:']]){leer(b,p);if(filas.length)break;}
+  leer('WIX','X:');
+  filas.forEach(({f,b,c})=>{
+    const k=f.slice(0,4).join('|');if(v.has(k))return;v.add(k);
     let t=motorTxt(f[0]+' '+f[1]+' '+f[2]);if(/^volkswagen/.test(t))t+=' vw';
     t+=(t.match(/\b[1-6]\d00\b/g)||[]).map(x=>' '+x[0]+'.'+x[1]).join('');
-    out.push({f,w:t.split(/[^a-z0-9.]+/).filter(Boolean),m:motorTxt(f[1]).split(/[^a-z0-9.]+/).filter(Boolean),y:motorAnios(f[3])});
+    out.push({f,b,c,solo:f[4]===1,w:t.split(/[^a-z0-9.]+/).filter(Boolean),m:motorTxt(f[1]).split(/[^a-z0-9.]+/).filter(Boolean),y:motorAnios(f[3])});
   });
+  out.sort((a,b)=>a.solo-b.solo);
   return out;
 }
 // "hilux 2.8 2018": todas las palabras en la misma fila, y el año dentro del rango
@@ -971,7 +973,7 @@ function doSearch(){
         var s=n.indexOf(qn)===0?1:2,d=n.length-qn.length;
         if(s<best||(s===best&&d<ld)){best=s;ld=d;}
       }
-      x._s=best;x._ld=best===3?(x.im?0:1):ld;
+      x._s=best;x._ld=best===3?(x.im?(x.im.solo?1:0):2):ld;
     });
     filteredData.sort(function(a,b){return (a._s-b._s)||(a._ld-b._ld)||(a.entry.i-b.entry.i);});
     if(raw!==_simQuery){_simQuery=raw;_showSimilar=false;}
@@ -1031,8 +1033,9 @@ function renderPage(){
     const ft0=getFilterType(rec);
     const pborder=isTubularAir(rec)?['WIX','MAXFIL','EMAFI'].concat(BORDER.filter(b=>!['WIX','MAXFIL','EMAFI'].includes(b))):((ft0==='fuel'||ft0==='oil'||ft0==='hydraulic')?['WIX','MAXFIL','EMAFI','PROFILTER'].concat(BORDER.filter(b=>!['WIX','MAXFIL','EMAFI','PROFILTER'].includes(b))):BORDER);
     const bkeys=pborder.filter(b=>rec.b[b]);
-    const pb=bkeys[0],pc=rec.b[pb]?.split(' / ')[0]||'',pcolor=BC[pb]||'#888';
-    const applic=(im&&!mb.length?im.f.filter(Boolean).join(' '):'')||rec.a?.[0]||'',isOpen=openCard===gi;
+    const ms1=im&&!mb.length&&im.solo?im:null; // dato de un solo catalogo: titular con el codigo de ese catalogo
+    const pb=ms1?ms1.b:bkeys[0],pc=ms1?ms1.c.trim():(rec.b[pb]?.split(' / ')[0]||''),pcolor=BC[pb]||'#888';
+    const applic=(im&&!mb.length?im.f.slice(0,4).filter(Boolean).join(' ')+(im.solo?' · según '+im.b:''):'')||rec.a?.[0]||'',isOpen=openCard===gi;
     const recImgs=getImagesForRec(rec),imgBrands=Object.keys(recImgs),thumbSrc=getBestThumb(rec);
 
     let matchInfo='';
@@ -1056,8 +1059,8 @@ function renderPage(){
         ${rec.s?`<span class="seccion-badge" style="background:${secColor}22;color:${secColor};border:1px solid ${secColor}44">${esc(rec.s.replace('ELEMENTOS FILTRANTES PARA ','').replace(' (CARTUCHOS)','').replace(' (LINEA PESADA)',''))}</span><br>`:''}
         ${hlText(rec.d,lastQuery)}</div>`:'';
       const al=rec.a?.length?`<div class="applic-list"><div class="al-label">📋 Aplicaciones / Vehículos</div>${rec.a.map(a=>`<div class="al-item">${hlText(a,lastQuery)}</div>`).join('')}</div>`:'';
-      const mc=lastQuery?motorConsulta(lastQuery):null,mf=entry.mo.map(x=>({f:x.f,ok:motorCoincide(x,mc)})).sort((a,b)=>b.ok-a.ok);
-      const fila=x=>`<tr${x.ok?' class="ok"':''}><td>${esc(x.f[0])} ${esc(x.f[1])}</td><td>${esc(x.f[2])||'–'}</td><td>${esc(x.f[3])||'–'}</td></tr>`;
+      const mc=lastQuery?motorConsulta(lastQuery):null,mf=entry.mo.map(x=>({f:x.f,b:x.b,solo:x.solo,ok:motorCoincide(x,mc)})).sort((a,b)=>b.ok-a.ok);
+      const fila=x=>`<tr${x.ok?' class="ok"':''}><td>${esc(x.f[0])} ${esc(x.f[1])}</td><td>${esc(x.f[2])||'–'}${x.solo?`<span class="solo">solo ${esc(x.b)}</span>`:''}</td><td>${esc(x.f[3])||'–'}</td></tr>`;
       const tabla=l=>`<table class="mot"><thead><tr><th>Vehículo</th><th>Motor</th><th>Año</th></tr></thead><tbody>${l.map(fila).join('')}</tbody></table>`;
       const mot=mf.length?`<div class="applic-list" onclick="event.stopPropagation()"><div class="al-label">🔧 Motor y año</div>${tabla(mf.slice(0,8))}${mf.length>8?`<details class="mot-mas"><summary>Ver los otros ${mf.length-8}</summary>${tabla(mf.slice(8))}</details>`:''}</div>`:'';
       body='<div class="card-body">'+tabsHtml+'<div class="detail-top">'+imgHtml+'<div class="brands-grid">'+blocks+'</div></div>'+(rec.m?renderMedidas(rec.m,true):'')+(rec.r?'<div style="padding:0 14px 10px">'+renderRosca(rec.r,rec.rc)+'</div>':'')+descHtml+mot+al+'</div>';
@@ -1091,7 +1094,7 @@ fetch('filterEQ_data.json?v=69').then(function(r){
   buildIndex();
   renderPills();renderPage();
   // Motor y año: archivo aparte; si falla, la app sigue igual que siempre
-  fetch('filterEQ_motor.json?v=2').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(m){
+  fetch('filterEQ_motor.json?v=3').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(m){
     MOTOR=m;buildIndex();
     if(lastQuery&&openCard===null&&currentPage===1&&!msActive) doSearch();
   }).catch(function(e){console.error('Error cargando filterEQ_motor.json', e);});
