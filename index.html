@@ -889,12 +889,18 @@ function motorAnios(a){
 }
 function motorDeRec(rec){
   const v=new Set(),out=[];
-  String(rec.b.EMAFI||'').split(' / ').forEach(c=>(MOTOR[c.toUpperCase().replace(/[\s\-.\/]/g,'')]||[]).forEach(f=>{
+  // fuente: Emafi; si no tiene, Wega ("W:"); si no, Mann ("M:")
+  let filas=[];
+  for(const [b,p] of [['EMAFI',''],['WEGA','W:'],['MANN','M:']]){
+    String(rec.b[b]||'').split(' / ').forEach(c=>{filas=filas.concat(MOTOR[p+c.toUpperCase().replace(/[\s\-.\/]/g,'')]||[])});
+    if(filas.length)break;
+  }
+  filas.forEach(f=>{
     const k=f.join('|');if(v.has(k))return;v.add(k);
     let t=motorTxt(f[0]+' '+f[1]+' '+f[2]);if(/^volkswagen/.test(t))t+=' vw';
     t+=(t.match(/\b[1-6]\d00\b/g)||[]).map(x=>' '+x[0]+'.'+x[1]).join('');
     out.push({f,w:t.split(/[^a-z0-9.]+/).filter(Boolean),m:motorTxt(f[1]).split(/[^a-z0-9.]+/).filter(Boolean),y:motorAnios(f[3])});
-  }));
+  });
   return out;
 }
 // "hilux 2.8 2018": todas las palabras en la misma fila, y el año dentro del rango
@@ -1085,7 +1091,7 @@ fetch('filterEQ_data.json?v=69').then(function(r){
   buildIndex();
   renderPills();renderPage();
   // Motor y año: archivo aparte; si falla, la app sigue igual que siempre
-  fetch('filterEQ_motor.json?v=1').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(m){
+  fetch('filterEQ_motor.json?v=2').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(m){
     MOTOR=m;buildIndex();
     if(lastQuery&&openCard===null&&currentPage===1&&!msActive) doSearch();
   }).catch(function(e){console.error('Error cargando filterEQ_motor.json', e);});
