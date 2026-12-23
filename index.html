@@ -882,7 +882,7 @@ function getBestThumb(rec){return getBestThumbTyped(rec,getFilterType(rec));}
 
 let INDEX=[];
 // Motor y año por codigo EMAFI (filterEQ_motor.json): {"EAM2004":[[marca,modelo,motor,año],...]}
-let MOTOR={};
+let MOTOR={},MOTOR_PAL=new Set(); // MOTOR_PAL: palabras que existen en la tabla
 function motorTxt(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/(\d),(\d)/g,'$1.$2')}
 function motorAnios(a){
   const m=String(a||'').match(/^(\d{4})?\s*(→)?\s*(\d{4})?$/);if(!m||(!m[1]&&!m[3]))return null;
@@ -913,8 +913,8 @@ function motorConsulta(q){
 }
 function motorCoincide(x,c){
   if(!c)return false;
-  // palabra corta en el medio ("gol 1.6") tiene que ser exacta, para no traer Golf
-  if(!c.p.every((w,i)=>x.w.some(t=>/^\d+$/.test(w)||(w.length<4&&!w.includes('.')&&i<c.p.length-1)?t===w:t.startsWith(w))))return false;
+  // palabra completa en el medio ("gol 1.6", "trend 1.6") tiene que ser exacta, para no traer Golf ni Trendine
+  if(!c.p.every((w,i)=>x.w.some(t=>/^\d+$/.test(w)||(i<c.p.length-1&&!w.includes('.')&&(w.length<4||MOTOR_PAL.has(w)))?t===w:t.startsWith(w))))return false;
   if(/^\d+$/.test(c.p[0])&&!x.m.includes(c.p[0]))return false;
   return !c.y||!x.y||(c.y>=x.y[0]&&c.y<=x.y[1]);
 }
@@ -929,6 +929,7 @@ function buildIndex(){
     const rtc=rt.replace(/\s+/g,'').replace(/,/g,'.').replace(/-/g,'x');
     return{rec,i,ct,at,dt,rt,rtc,mo:motorDeRec(rec)};
   });
+  MOTOR_PAL=new Set();INDEX.forEach(e=>e.mo.forEach(x=>x.w.forEach(w=>MOTOR_PAL.add(w))));
   allBrands=new Set();DATA.forEach(r=>Object.keys(r.b).forEach(b=>allBrands.add(b)));
   sortedBrands=BORDER.filter(b=>allBrands.has(b));
 }
@@ -1086,7 +1087,7 @@ function toggle(idx){openCard=openCard===idx?null:idx;renderPage()}
 function gp(p){currentPage=p;openCard=null;renderPage();window.scrollTo({top:0,behavior:'smooth'})}
 console.log('FilterEQ version 116 - busqueda muestra solo codigo exacto (con link para ver similares)');
 document.getElementById('stats').innerHTML='Cargando catálogo...';
-fetch('filterEQ_data.json?v=74').then(function(r){
+fetch('filterEQ_data.json?v=75').then(function(r){
   if(!r.ok) throw new Error('HTTP '+r.status);
   return r.json();
 }).then(function(data){
@@ -1094,7 +1095,7 @@ fetch('filterEQ_data.json?v=74').then(function(r){
   buildIndex();
   renderPills();renderPage();
   // Motor y año: archivo aparte; si falla, la app sigue igual que siempre
-  fetch('filterEQ_motor.json?v=8').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(m){
+  fetch('filterEQ_motor.json?v=9').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(m){
     MOTOR=m;buildIndex();
     if(lastQuery&&openCard===null&&currentPage===1&&!msActive) doSearch();
   }).catch(function(e){console.error('Error cargando filterEQ_motor.json', e);});
