@@ -665,7 +665,7 @@ function toggleVeh(){
   var p=document.getElementById('vhPanel'),ab=p.classList.toggle('open');document.getElementById('vhToggle').classList.toggle('active',ab);
   if(!ab)return;collapseMedidaPanel();
   if(VEH)return;vehLlenar(0,null);
-  fetch('filterEQ_vehiculos.json?v=2').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(v){VEH=v;vehLimpiar();})
+  fetch('filterEQ_vehiculos.json?v=3').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(v){VEH=v;vehLimpiar();})
   .catch(function(e){console.error('Error cargando filterEQ_vehiculos.json', e);document.getElementById('vh0').innerHTML='<option>No se pudo cargar. Probá de nuevo.</option>';});
 }
 // mientras no se eligio el motor: dice que falta y, con el modelo elegido, muestra los motores como botones
