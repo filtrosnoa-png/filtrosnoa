@@ -163,6 +163,7 @@ main{flex:1;padding:16px 20px;max-width:1400px;width:100%;margin:0 auto}
 .brands-grid.propias .bvalue{font-size:16px;font-weight:700}
 .sin-lista{font-size:11px;font-weight:700;padding:5px 9px;border-radius:8px;border:1px dashed var(--border2);color:var(--muted2);align-self:center}
 .ver-ant{display:block;margin:16px auto;padding:11px 18px;border-radius:8px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-size:14px;font-weight:600;cursor:pointer}
+.ref-tag{font-size:12px;font-weight:700;padding:2px 7px;border-radius:5px;background:rgba(240,165,0,.14);color:var(--accent);border:1px solid rgba(240,165,0,.4)}
 .equiv-mas{padding:0 14px 12px}
 .equiv-mas summary{cursor:pointer;padding:8px 0;font-size:13px;opacity:.8}
 .mot-mas summary{cursor:pointer;font-size:12px;color:var(--muted2);padding:8px 0}
@@ -963,6 +964,26 @@ function marcarAnteriores(res,mc){
     else{x.im=x._mf.reduce((a,b)=>(b.y[0]>a.y[0]?b:a));x._ant=x.im.y[0]||1;}
   });
 }
+// filterEQ_refs.json: numeros originales y equivalencias que WIX, Mann y Emafi publican en sus fichas y no estan
+// en la base. Solo se consulta cuando el codigo NO esta en el catalogo propio. {"WIX":{"WA10550":"TOYOTA:17801-0L040,...|FORD:..."}}
+let REFS=null,_refsCrudo=null;
+const nRef=c=>norm(c).replace(/[\/\u00a0]/g,'');
+function armarRefs(){
+  if(!_refsCrudo||!INDEX.length)return;const por={};
+  INDEX.forEach(e=>e.ct.forEach(t=>{(por[t.brand+'|'+nRef(t.v)]=por[t.brand+'|'+nRef(t.v)]||[]).push(e)}));
+  REFS=new Map();
+  Object.entries(_refsCrudo).forEach(([src,m])=>Object.entries(m).forEach(([c,txt])=>{
+    const es=por[src+'|'+nRef(c)];if(!es)return;
+    txt.split('|').forEach(g=>{const i=g.indexOf(':'),marca=g.slice(0,i);g.slice(i+1).split(',').forEach(num=>{
+      const k=nRef(num);if(!REFS.has(k))REFS.set(k,[]);es.forEach(e=>REFS.get(k).push({e,src,c,marca,num}));});});
+  }));
+}
+function buscarRefs(raw){
+  const k=nRef(raw);if(!REFS||k.length<5||!/\d{2}/.test(k))return[];
+  const v=new Map();(REFS.get(k)||[]).forEach(h=>{const x=v.get(h.e)||[];if(!x.some(y=>y.src===h.src))x.push(h);v.set(h.e,x);});
+  const val={WIX:3,MANN:2,EMAFI:1},pt=l=>l.reduce((a,h)=>a+val[h.src],0);
+  return[...v.entries()].sort((a,b)=>pt(b[1])-pt(a[1])).map(([entry,ref])=>({entry,match:true,mb:[],ia:false,ir:false,im:null,ref}));
+}
 let allBrands=new Set();
 let sortedBrands=[];
 function buildIndex(){
@@ -1024,6 +1045,11 @@ function doSearch(){
     });
     filteredData.forEach(function(x){x._fl=esVehiculo(raw,x.mb)&&!codPropios(x.entry.rec).hay?1:0;});
     filteredData.sort(function(a,b){return ((a._ant?1:0)-(b._ant?1:0))||(a._fl-b._fl)||(a._s-b._s)||(a._ld-b._ld)||(a.entry.i-b.entry.i);});
+    // no esta en el catalogo propio: se mira en los catalogos de fabrica (WIX, Mann, Emafi)
+    if(!filteredData.some(function(x){return x._s===0||x.im;})){
+      const rf=buscarRefs(raw).filter(x=>activeBrands.size===0||x.entry.ct.some(t=>activeBrands.has(t.brand)));
+      if(rf.length){const ya=new Set(rf.map(x=>x.entry));rf.forEach(x=>{x._s=0;x._ld=0;x._fl=0;x._ant=0;});filteredData=rf.concat(filteredData.filter(x=>!ya.has(x.entry)));}
+    }
     if(raw!==_simQuery){_simQuery=raw;_showSimilar=false;_verAnt=false;}
     _nAnt=filteredData.filter(function(x){return x._ant;}).length;
     _soloAnt=_nAnt===filteredData.length;
@@ -1093,7 +1119,7 @@ function renderPage(){
   const totalPages=Math.ceil(filteredData.length/PAGE_SIZE);
   const start=(currentPage-1)*PAGE_SIZE;const slice=filteredData.slice(start,start+PAGE_SIZE);
   let html='<div class="grid">';
-  slice.forEach(({entry,mb,ia,ir,im,mdiff,mdim,_ant},li)=>{
+  slice.forEach(({entry,mb,ia,ir,im,mdiff,mdim,_ant,ref},li)=>{
     const gi=start+li,rec=entry.rec,cid=`c${gi}`;
     const ft0=getFilterType(rec);
     const pborder=isTubularAir(rec)?['WIX','MAXFIL','EMAFI'].concat(BORDER.filter(b=>!['WIX','MAXFIL','EMAFI'].includes(b))):((ft0==='fuel'||ft0==='oil'||ft0==='hydraulic')?['WIX','MAXFIL','EMAFI','PROFILTER'].concat(BORDER.filter(b=>!['WIX','MAXFIL','EMAFI','PROFILTER'].includes(b))):BORDER);
@@ -1110,6 +1136,8 @@ function renderPage(){
     if(msActive&&typeof mdiff!=='undefined'){
       var proxStr=mdiff===0?'exacto':'\xb1'+mdiff.toFixed(0)+'mm';
       matchInfo='<div class="match-source"><span class="mlabel">Medida:</span><span class="prox-badge">'+mdim+'mm ('+proxStr+')</span></div>';
+    } else if(ref){
+      matchInfo='<div class="match-source"><span class="ref-tag">'+esc(ref[0].marca+' '+ref[0].num)+'</span> <span class="mlabel">según catálogo '+esc(ref.map(h=>(h.src==='MANN'?'Mann':h.src==='EMAFI'?'Emafi':h.src)).join(' y '))+'</span></div>';
     } else if(lastQuery){const om=mb.filter(b=>b!==pb&&(!porApp||PROPIAS.includes(b)));if(om.length)matchInfo=`<div class="match-source"><span class="mlabel">en:</span>${om.map(b=>`<span class="match-tag" style="background:${BC[b]||'#888'}18;color:${BC[b]||'#888'};border:1px solid ${BC[b]||'#888'}33">${esc(b)}</span>`).join('')}</div>`;else if(ir)matchInfo='<div class="match-source"><span class="mlabel">en:</span><span class="match-tag" style="background:rgba(251,146,60,.15);color:#fb923c;border:1px solid rgba(251,146,60,.4)">Rosca</span></div>';else if(ia&&!mb.length)matchInfo=`<div class="match-source"><span class="mlabel">en:</span><span class="match-tag" style="background:#3a7ffc18;color:#3a7ffc;border:1px solid #3a7ffc33">Vehículo</span></div>`;}
 
     const pvBrands=[...new Set([...mb,...bkeys])].filter(b=>b!==pb).slice(0,5);
@@ -1169,13 +1197,17 @@ fetch('filterEQ_data.json?v=78').then(function(r){
   renderPills();renderPage();
   // Motor y año: archivo aparte; si falla, la app sigue igual que siempre
   fetch('filterEQ_motor.json?v=15').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(m){
-    MOTOR=m;buildIndex();
+    MOTOR=m;buildIndex();armarRefs();
     if(lastQuery&&openCard===null&&currentPage===1&&!msActive) doSearch();
   }).catch(function(e){console.error('Error cargando filterEQ_motor.json', e);});
   fetch('filterEQ_lista.json?v=2').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(l){
     [['fuera',FUERA],['mas',MAS]].forEach(function(p){Object.entries(l[p[0]]).forEach(function(e){e[1].forEach(function(c){p[1].add(e[0]+'|'+c);});});});
     if(lastQuery&&openCard===null&&currentPage===1&&!msActive) doSearch();
   }).catch(function(e){console.error('Error cargando filterEQ_lista.json', e);});
+  fetch('filterEQ_refs.json?v=1').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(x){
+    _refsCrudo=x;armarRefs();
+    if(lastQuery&&!filteredData.length&&!msActive) doSearch();
+  }).catch(function(e){console.error('Error cargando filterEQ_refs.json', e);});
   // Las imágenes se cargan aparte, en segundo plano, para que la búsqueda
   // esté disponible de inmediato sin esperar los ~23MB de fotos.
   fetch('filterEQ_imgs.json?v=72').then(function(r){
