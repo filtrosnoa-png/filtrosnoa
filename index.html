@@ -658,7 +658,7 @@ function toggleVeh(){
   var p=document.getElementById('vhPanel'),ab=p.classList.toggle('open');document.getElementById('vhToggle').classList.toggle('active',ab);
   if(!ab)return;collapseMedidaPanel();
   if(VEH)return;vehLlenar(0,null);
-  fetch('filterEQ_vehiculos.json?v=1').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(v){VEH=v;vehLimpiar();})
+  fetch('filterEQ_vehiculos.json?v=2').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(v){VEH=v;vehLimpiar();})
   .catch(function(e){console.error('Error cargando filterEQ_vehiculos.json', e);document.getElementById('vh0').innerHTML='<option>No se pudo cargar. Probá de nuevo.</option>';});
 }
 // mientras no se eligio el motor: dice que falta y, con el modelo elegido, muestra los motores como botones
@@ -680,10 +680,10 @@ function vehSel(k){
 }
 function vehMostrar(v,f){
   if(!_vehPor||_vehPor.idx!==INDEX){_vehPor=new Map();_vehPor.idx=INDEX;INDEX.forEach(e=>e.ct.forEach(t=>{const k=t.brand+'|'+t.n;if(!_vehPor.has(k))_vehPor.set(k,e)}));}
-  const orden=[0,1,2,3,4,5,6,7,8,9,10],por={};
-  f[2].split(';').forEach(g=>{const[c,l]=g.split(':');por[c]=l.split(',').map(i=>{const r=VEH.R[+i],j=r.indexOf('|');return _vehPor.get(r.slice(0,j)+'|'+norm(r.slice(j+1)))}).filter(Boolean);});
+  const orden=[0,1,2,3,4,5,6,7,8,9,10],por={},mann=new Set(); // "123m": dato del catalogo Mann 2024-26
+  f[2].split(';').forEach(g=>{const[c,l]=g.split(':');por[c]=l.split(',').map(i=>{const r=VEH.R[parseInt(i)],j=r.indexOf('|'),e=_vehPor.get(r.slice(0,j)+'|'+norm(r.slice(j+1)));if(e&&i.endsWith('m'))mann.add(e);return e}).filter(Boolean);});
   const vis=new Set();filteredData=[];
-  orden.forEach(c=>{const l=(por[c]||[]).filter(e=>!vis.has(e)&&vis.add(e)).map(e=>({entry:e,mb:[],ia:false,ir:false,im:null,veh:VEH.col[c],_fl:codPropios(e.rec).hay?0:1}));l.sort((a,b)=>a._fl-b._fl);filteredData.push(...l);});
+  orden.forEach(c=>{const l=(por[c]||[]).filter(e=>!vis.has(e)&&vis.add(e)).map(e=>({entry:e,mb:[],ia:false,ir:false,im:null,veh:VEH.col[c],vMann:mann.has(e),_fl:codPropios(e.rec).hay?0:1}));l.sort((a,b)=>a._fl-b._fl);filteredData.push(...l);});
   vehInfo={tit:v[1]+' '+v[2]+' · '+f[0]+(f[1]?' · '+f[1]:''),falta:f[3]?f[3].split(',').map(c=>VEH.col[+c].toLowerCase()):[]};
   document.getElementById('searchInput').value='';document.getElementById('clearBtn').className='clear-btn';
   lastQuery='';_nAnt=0;_hiddenSim=0;msActive=false;activeBrands.clear();renderPills();currentPage=1;openCard=null;renderPage();
@@ -1179,7 +1179,7 @@ function renderPage(){
   const start=(currentPage-1)*PAGE_SIZE;const slice=filteredData.slice(start,start+PAGE_SIZE);
   let html='<div class="grid">';
   if(vehInfo)html+='<div class="veh-tit">'+esc(vehInfo.tit)+(vehInfo.falta.length?'<small>Sin equivalente cargado para: '+esc(vehInfo.falta.join(', '))+'</small>':'')+'</div>';
-  slice.forEach(({entry,mb,ia,ir,im,mdiff,mdim,_ant,ref,veh},li)=>{
+  slice.forEach(({entry,mb,ia,ir,im,mdiff,mdim,_ant,ref,veh,vMann},li)=>{
     if(veh&&(li===0||slice[li-1].veh!==veh))html+='<div class="veh-h">'+esc(veh)+'</div>';
     const gi=start+li,rec=entry.rec,cid=`c${gi}`;
     const ft0=getFilterType(rec);
@@ -1197,6 +1197,7 @@ function renderPage(){
     if(msActive&&typeof mdiff!=='undefined'){
       var proxStr=mdiff===0?'exacto':'\xb1'+mdiff.toFixed(0)+'mm';
       matchInfo='<div class="match-source"><span class="mlabel">Medida:</span><span class="prox-badge">'+mdim+'mm ('+proxStr+')</span></div>';
+    } else if(vMann){matchInfo='<div class="match-source"><span class="mlabel">según catálogo Mann</span></div>';
     } else if(ref){
       matchInfo='<div class="match-source"><span class="ref-tag">'+esc(ref[0].marca+' '+ref[0].num)+'</span> <span class="mlabel">según catálogo '+esc(ref.map(h=>(h.src==='MANN'?'Mann':h.src==='EMAFI'?'Emafi':h.src==='WEGA'?'Wega':h.src)).join(' y '))+'</span></div>';
     } else if(lastQuery){const om=mb.filter(b=>b!==pb&&(!porApp||PROPIAS.includes(b)));if(om.length)matchInfo=`<div class="match-source"><span class="mlabel">en:</span>${om.map(b=>`<span class="match-tag" style="background:${BC[b]||'#888'}18;color:${BC[b]||'#888'};border:1px solid ${BC[b]||'#888'}33">${esc(b)}</span>`).join('')}</div>`;else if(ir)matchInfo='<div class="match-source"><span class="mlabel">en:</span><span class="match-tag" style="background:rgba(251,146,60,.15);color:#fb923c;border:1px solid rgba(251,146,60,.4)">Rosca</span></div>';else if(ia&&!mb.length)matchInfo=`<div class="match-source"><span class="mlabel">en:</span><span class="match-tag" style="background:#3a7ffc18;color:#3a7ffc;border:1px solid #3a7ffc33">Vehículo</span></div>`;}
