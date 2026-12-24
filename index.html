@@ -115,6 +115,7 @@ main{flex:1;padding:16px 20px;max-width:1400px;width:100%;margin:0 auto}
 }
 @media(max-width:640px){header:has(.vh-panel.open){position:static}}
 .veh-paso{max-width:1000px;padding:6px 2px}.veh-paso p{font-size:16px;color:var(--accent);font-weight:600;margin:8px 0 14px}
+.veh-filtro{width:100%;max-width:560px;box-sizing:border-box;margin:0 0 14px;padding:11px 13px;font-size:16px;border-radius:9px;border:1.5px solid var(--accent);background:var(--card);color:var(--text)}
 .veh-mots{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:9px}
 .veh-mots button{text-align:left;background:var(--card);border:1px solid var(--border2);color:var(--text);border-radius:9px;padding:12px 14px;font:600 14px/1.35 inherit;font-family:inherit;cursor:pointer;min-height:48px}
 .veh-mots button:hover{border-color:var(--accent)}.veh-mots button span{display:block;font-weight:400;font-size:13px;color:var(--muted2);margin-top:2px}
@@ -665,7 +666,7 @@ function toggleVeh(){
   var p=document.getElementById('vhPanel'),ab=p.classList.toggle('open');document.getElementById('vhToggle').classList.toggle('active',ab);
   if(!ab)return;collapseMedidaPanel();
   if(VEH)return;vehLlenar(0,null);
-  fetch('filterEQ_vehiculos.json?v=3').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(v){VEH=v;vehLimpiar();})
+  fetch('filterEQ_vehiculos.json?v=4').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(v){VEH=v;vehLimpiar();})
   .catch(function(e){console.error('Error cargando filterEQ_vehiculos.json', e);document.getElementById('vh0').innerHTML='<option>No se pudo cargar. Probá de nuevo.</option>';});
 }
 // mientras no se eligio el motor: dice que falta y, con el modelo elegido, muestra los motores como botones
@@ -674,8 +675,9 @@ function vehGuia(v,L){
   document.getElementById('searchInput').value='';document.getElementById('clearBtn').className='clear-btn';
   document.getElementById('pagination').innerHTML='';document.getElementById('stats').innerHTML='';
   const paso=!v[0]?'Elegí el tipo de vehículo':!v[1]?'Elegí la marca':!v[2]?'Elegí el modelo':'Elegí el motor para ver los filtros';
-  document.getElementById('main').innerHTML='<div class="veh-paso">'+(v[1]?'<div class="veh-tit">'+esc(v[1]+(v[2]?' '+v[2]:''))+'</div>':'')+'<p>'+paso+'</p>'+(L?'<div class="veh-mots">'+L.map((x,i)=>'<button onclick="vehMotor('+i+')">'+esc(x[0])+(x[1]?'<span>'+esc(x[1])+'</span>':'')+'</button>').join('')+'</div>':'')+'</div>';
+  document.getElementById('main').innerHTML='<div class="veh-paso">'+(v[1]?'<div class="veh-tit">'+esc(v[1]+(v[2]?' '+v[2]:''))+'</div>':'')+'<p>'+paso+'</p>'+(L&&L.length>12?'<input class="veh-filtro" id="vhFiltro" autocomplete="off" placeholder="Escribí para achicar la lista de '+L.length+' (ej.: '+esc(L[Math.floor(L.length/2)][0].slice(0,18))+')" aria-label="Filtrar modelos y motores" oninput="vehFiltrar(this.value)">':'')+(L?'<div class="veh-mots">'+L.map((x,i)=>'<button onclick="vehMotor('+i+')">'+esc(x[0])+(x[1]?'<span>'+esc(x[1])+'</span>':'')+'</button>').join('')+'</div>':'')+'</div>';
 }
+function vehFiltrar(q){const n=s=>motorTxt(s).replace(/[^a-z0-9.]/g,''),w=motorTxt(q).split(/\s+/).map(n).filter(Boolean);document.querySelectorAll('.veh-mots button').forEach(b=>{const t=n(b.textContent);b.style.display=w.every(x=>t.includes(x))?'':'none'})}
 function vehMotor(i){document.getElementById('vh3').value=String(i);vehSel(3);window.scrollTo(0,0);}
 function vehSel(k){
   var v=[0,1,2,3].map(i=>document.getElementById('vh'+i).value),T=VEH.T,abc=(a,b)=>a.localeCompare(b,'es',{numeric:true});
