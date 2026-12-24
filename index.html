@@ -100,6 +100,13 @@ main{flex:1;padding:16px 20px;max-width:1400px;width:100%;margin:0 auto}
 .ms-clear{background:none;border:1px solid var(--border2);color:var(--muted);cursor:pointer;font-size:11px;font-weight:600;padding:5px 10px;border-radius:7px;display:none}
 .ms-clear.visible{display:block}
 .ms-toggle{background:var(--surface);border:1.5px solid var(--accent);color:var(--accent);border-radius:8px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
+.vh-panel{display:none;flex-wrap:wrap;gap:8px;width:100%;margin-top:4px}
+.vh-panel.open{display:flex}
+.vh-panel select{flex:1 1 190px;min-width:0;max-width:100%;font-size:14px;padding:9px 10px}
+.vh-panel select:disabled{opacity:.4}
+.veh-tit{grid-column:1/-1;font-size:17px;font-weight:700;line-height:1.35}
+.veh-tit small{display:block;font-size:13px;font-weight:400;color:var(--muted2);margin-top:3px}
+.veh-h{grid-column:1/-1;font-size:14px;font-weight:700;color:var(--accent);border-bottom:1px solid var(--border2);padding:8px 0 5px;margin-top:4px}
 .ms-toggle:hover{background:rgba(240,192,48,.12)}
 .ms-toggle.active{background:var(--accent);color:#1a1200}
 .ms-panel{display:none;width:100%;margin-top:8px}
@@ -530,7 +537,7 @@ footer{background:var(--surface);border-top:1px solid var(--border);padding:10px
     <div class="stats" id="stats">Total: <strong>0</strong></div>
   </div>
   <div class="brand-strip" id="filterWrap"></div>
-<div class="medidas-search-bar"><button class="ms-toggle" id="msToggle" onclick="toggleMedidaPanel()">&#128207; B&uacute;squeda por medidas / rosca</button><div id="msPanel" class="ms-panel"><select id="msTypeSelect" class="ms-select" onchange="selectMedidaType(this.value)"><option value="">Eleg&iacute; tipo de filtro...</option><option value="tubular">Aire tubular</option><option value="panel">Aire panel</option><option value="cabin">Habit&aacute;culo</option><option value="oil">Aceite</option><option value="fuel">Combustible</option><option value="hydraulic">Hidr&aacute;ulico</option></select><div id="msInputs" class="ms-inputs"></div></div></div>
+<div class="medidas-search-bar"><button class="ms-toggle" id="vhToggle" onclick="toggleVeh()">&#128663; Buscar por veh&iacute;culo</button><button class="ms-toggle" id="msToggle" onclick="toggleMedidaPanel()">&#128207; B&uacute;squeda por medidas / rosca</button><div id="vhPanel" class="vh-panel"><select id="vh0" class="ms-select" aria-label="Tipo de vehículo" onchange="vehSel(0)"></select><select id="vh1" class="ms-select" aria-label="Marca" onchange="vehSel(1)"></select><select id="vh2" class="ms-select" aria-label="Modelo" onchange="vehSel(2)"></select><select id="vh3" class="ms-select" aria-label="Motor y año" onchange="vehSel(3)"></select></div><div id="msPanel" class="ms-panel"><select id="msTypeSelect" class="ms-select" onchange="selectMedidaType(this.value)"><option value="">Eleg&iacute; tipo de filtro...</option><option value="tubular">Aire tubular</option><option value="panel">Aire panel</option><option value="cabin">Habit&aacute;culo</option><option value="oil">Aceite</option><option value="fuel">Combustible</option><option value="hydraulic">Hidr&aacute;ulico</option></select><div id="msInputs" class="ms-inputs"></div></div></div>
 </header>
 
 <main id="main"></main>
@@ -634,6 +641,41 @@ function renderMedidas(m,large){
   return '<div class="medidas-strip">'+chips+'</div>';
 }
 var msActive=false;
+// ── Buscar por vehículo: tipo > marca > modelo > motor (filterEQ_vehiculos.json, se baja al abrir) ──
+var VEH=null,vehInfo=null,_vehPor=null;
+function vehLlenar(k,ops,txt){
+  for(var i=k;i<4;i++){var e=document.getElementById('vh'+i);e.innerHTML='<option value="">'+['Tipo','Marca','Modelo','Motor y año'][i]+'</option>';e.disabled=true;}
+  if(!ops)return;var s=document.getElementById('vh'+k);
+  s.innerHTML='<option value="">'+txt+'</option>'+ops.map(function(o){return '<option value="'+esc(o[0]).replace(/"/g,'&quot;')+'">'+esc(o[1])+'</option>'}).join('');s.disabled=false;
+}
+function vehLimpiar(){vehInfo=null;if(VEH)vehLlenar(0,Object.keys(VEH.T).map(t=>[t,t]),'Elegí el tipo');}
+function toggleVeh(){
+  var p=document.getElementById('vhPanel'),ab=p.classList.toggle('open');document.getElementById('vhToggle').classList.toggle('active',ab);
+  if(!ab)return;collapseMedidaPanel();
+  if(VEH)return;vehLlenar(0,null);
+  fetch('filterEQ_vehiculos.json?v=1').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(v){VEH=v;vehLimpiar();})
+  .catch(function(e){console.error('Error cargando filterEQ_vehiculos.json', e);document.getElementById('vh0').innerHTML='<option>No se pudo cargar. Probá de nuevo.</option>';});
+}
+function vehSel(k){
+  var v=[0,1,2,3].map(i=>document.getElementById('vh'+i).value),T=VEH.T,abc=(a,b)=>a.localeCompare(b,'es',{numeric:true});
+  if(k===0){if(v[0])vehLlenar(1,Object.keys(T[v[0]]).sort(abc).map(x=>[x,x]),'Elegí la marca');else vehLimpiar();return;}
+  if(k===1){if(v[1])vehLlenar(2,Object.keys(T[v[0]][v[1]]).sort(abc).map(x=>[x,x]),'Elegí el modelo');else vehLlenar(2,null);return;}
+  var L=v[2]?T[v[0]][v[1]][v[2]]:null;
+  if(k===2){if(!L)return vehLlenar(3,null);vehLlenar(3,L.map((x,i)=>[i,x[0]+(x[1]?' · '+x[1]:'')]),'Elegí el motor ('+L.length+')');if(L.length===1){document.getElementById('vh3').value='0';vehSel(3);}return;}
+  if(v[3]!=='')vehMostrar(v,L[+v[3]]);
+}
+function vehMostrar(v,f){
+  if(!_vehPor||_vehPor.idx!==INDEX){_vehPor=new Map();_vehPor.idx=INDEX;INDEX.forEach(e=>e.ct.forEach(t=>{const k=t.brand+'|'+t.n;if(!_vehPor.has(k))_vehPor.set(k,e)}));}
+  const orden=[0,1,2,3,4,5,6,7,8,9,10],por={};
+  f[2].split(';').forEach(g=>{const[c,l]=g.split(':');por[c]=l.split(',').map(i=>{const r=VEH.R[+i],j=r.indexOf('|');return _vehPor.get(r.slice(0,j)+'|'+norm(r.slice(j+1)))}).filter(Boolean);});
+  const vis=new Set();filteredData=[];
+  orden.forEach(c=>{const l=(por[c]||[]).filter(e=>!vis.has(e)&&vis.add(e)).map(e=>({entry:e,mb:[],ia:false,ir:false,im:null,veh:VEH.col[c],_fl:codPropios(e.rec).hay?0:1}));l.sort((a,b)=>a._fl-b._fl);filteredData.push(...l);});
+  vehInfo={tit:v[1]+' '+v[2]+' · '+f[0]+(f[1]?' · '+f[1]:''),falta:f[3]?f[3].split(',').map(c=>VEH.col[+c].toLowerCase()):[]};
+  document.getElementById('searchInput').value='';document.getElementById('clearBtn').className='clear-btn';
+  lastQuery='';_nAnt=0;_hiddenSim=0;msActive=false;activeBrands.clear();renderPills();currentPage=1;openCard=null;renderPage();
+  document.getElementById('stats').innerHTML='<strong>'+filteredData.length+'</strong> filtro'+(filteredData.length!==1?'s':'');
+  if(window.innerWidth<=640){document.getElementById('vhPanel').classList.remove('open');document.getElementById('vhToggle').classList.remove('active');window.scrollTo(0,0);}
+}
 function parseFirstNum(s){
   if(!s||s===''||s==='nan')return null;
   var match=String(s).match(/[0-9.]+/);
@@ -643,6 +685,7 @@ var msType=null;
 function toggleMedidaPanel(){
   var p=document.getElementById('msPanel'),t=document.getElementById('msToggle');
   var open=p.classList.toggle('open');
+  if(open){document.getElementById('vhPanel').classList.remove('open');document.getElementById('vhToggle').classList.remove('active');}
   if(t)t.classList.toggle('active',open);
 }
 function toggleCredit(ev){
@@ -769,6 +812,7 @@ function isCartucho(rec){
   return extra.indexOf('cartucho')>=0;
 }
 function doMedidaSearch(){
+  if(vehInfo)vehLimpiar();
   if(!msType){alert('Elegi un tipo de filtro');return;}
   if((msType==='oil'||msType==='fuel')&&!msSubType){alert('Elegi Cartucho o Sellado');return;}
   // --- Busqueda por ROSCA (sellado: aceite/combustible/hidraulico) ---
@@ -873,6 +917,7 @@ function doMedidaSearch(){
   document.getElementById('stats').innerHTML='<strong>'+filteredData.length+'</strong> filtros '+tn+' '+parts.join(', ');
 }
 function clearMedidaSearch(){
+  if(vehInfo)vehLimpiar();
   msActive=false;msType=null;msSubType=null;
   var sel=document.getElementById('msTypeSelect');if(sel)sel.value='';
   var box=document.getElementById('msInputs');if(box)box.innerHTML='';
@@ -1022,7 +1067,7 @@ function matchRecord(entry,q){
 }
 
 function doSearch(){
-  const raw=document.getElementById('searchInput').value.trim();lastQuery=raw;
+  const raw=document.getElementById('searchInput').value.trim();lastQuery=raw;if(vehInfo)vehLimpiar();
   document.getElementById('clearBtn').className='clear-btn'+(raw?' visible':'');
   if(!raw&&activeBrands.size===0){filteredData=[];renderPage();document.getElementById('stats').innerHTML=`Total: <strong>${DATA.length.toLocaleString()}</strong>`;return}
   _mc=raw?motorConsulta(raw):null;
@@ -1119,13 +1164,15 @@ function renderPage(){
   const totalPages=Math.ceil(filteredData.length/PAGE_SIZE);
   const start=(currentPage-1)*PAGE_SIZE;const slice=filteredData.slice(start,start+PAGE_SIZE);
   let html='<div class="grid">';
-  slice.forEach(({entry,mb,ia,ir,im,mdiff,mdim,_ant,ref},li)=>{
+  if(vehInfo)html+='<div class="veh-tit">'+esc(vehInfo.tit)+(vehInfo.falta.length?'<small>Sin equivalente cargado para: '+esc(vehInfo.falta.join(', '))+'</small>':'')+'</div>';
+  slice.forEach(({entry,mb,ia,ir,im,mdiff,mdim,_ant,ref,veh},li)=>{
+    if(veh&&(li===0||slice[li-1].veh!==veh))html+='<div class="veh-h">'+esc(veh)+'</div>';
     const gi=start+li,rec=entry.rec,cid=`c${gi}`;
     const ft0=getFilterType(rec);
     const pborder=isTubularAir(rec)?['WIX','MAXFIL','EMAFI'].concat(BORDER.filter(b=>!['WIX','MAXFIL','EMAFI'].includes(b))):((ft0==='fuel'||ft0==='oil'||ft0==='hydraulic')?['WIX','MAXFIL','EMAFI','PROFILTER'].concat(BORDER.filter(b=>!['WIX','MAXFIL','EMAFI','PROFILTER'].includes(b))):BORDER);
     const bkeys=pborder.filter(b=>rec.b[b]);
     const ms1=im&&!mb.length&&im.solo?im:null; // dato de un solo catalogo: titular con el codigo de ese catalogo
-    const cp=codPropios(rec),propias=pborder.filter(b=>cp.c[b]),porApp=esVehiculo(lastQuery,mb)&&propias.length>0;
+    const cp=codPropios(rec),propias=pborder.filter(b=>cp.c[b]),porApp=(!!veh||esVehiculo(lastQuery,mb))&&propias.length>0;
     // si WIX no confirma el vehiculo, titular con otra marca propia antes que con WIX
     const otraCab=porApp&&ms1&&!(cp.c[ms1.b]||[]).includes(ms1.c.trim()),cab=otraCab?(propias.find(b=>b!=='WIX')||propias[0]):porApp?propias[0]:bkeys[0];
     const pb=ms1&&!otraCab?ms1.b:cab,pc=ms1&&!otraCab?ms1.c.trim():(porApp?cp.c[pb][0]:rec.b[pb]?.split(' / ')[0]||''),pcolor=BC[pb]||'#888';
