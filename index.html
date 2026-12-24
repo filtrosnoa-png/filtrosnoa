@@ -106,6 +106,11 @@ main{flex:1;padding:16px 20px;max-width:1400px;width:100%;margin:0 auto}
 .vh-panel select:disabled{opacity:.4}
 .veh-tit{grid-column:1/-1;font-size:17px;font-weight:700;line-height:1.35}
 .veh-tit small{display:block;font-size:13px;font-weight:400;color:var(--muted2);margin-top:3px}
+@media(max-width:640px){header:has(.vh-panel.open){position:static}}
+.veh-paso{max-width:1000px;padding:6px 2px}.veh-paso p{font-size:16px;color:var(--accent);font-weight:600;margin:8px 0 14px}
+.veh-mots{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:9px}
+.veh-mots button{text-align:left;background:var(--card);border:1px solid var(--border2);color:var(--text);border-radius:9px;padding:12px 14px;font:600 14px/1.35 inherit;font-family:inherit;cursor:pointer;min-height:48px}
+.veh-mots button:hover{border-color:var(--accent)}.veh-mots button span{display:block;font-weight:400;font-size:13px;color:var(--muted2);margin-top:2px}
 .veh-h{grid-column:1/-1;font-size:14px;font-weight:700;color:var(--accent);border-bottom:1px solid var(--border2);padding:8px 0 5px;margin-top:4px}
 .ms-toggle:hover{background:rgba(240,192,48,.12)}
 .ms-toggle.active{background:var(--accent);color:#1a1200}
@@ -656,13 +661,22 @@ function toggleVeh(){
   fetch('filterEQ_vehiculos.json?v=1').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(v){VEH=v;vehLimpiar();})
   .catch(function(e){console.error('Error cargando filterEQ_vehiculos.json', e);document.getElementById('vh0').innerHTML='<option>No se pudo cargar. Probá de nuevo.</option>';});
 }
+// mientras no se eligio el motor: dice que falta y, con el modelo elegido, muestra los motores como botones
+function vehGuia(v,L){
+  vehInfo={tit:'',falta:[]};filteredData=[];lastQuery='';_nAnt=0;_hiddenSim=0;msActive=false;activeBrands.clear();renderPills();hideMaestraBtn();
+  document.getElementById('searchInput').value='';document.getElementById('clearBtn').className='clear-btn';
+  document.getElementById('pagination').innerHTML='';document.getElementById('stats').innerHTML='';
+  const paso=!v[0]?'Elegí el tipo de vehículo':!v[1]?'Elegí la marca':!v[2]?'Elegí el modelo':'Elegí el motor para ver los filtros';
+  document.getElementById('main').innerHTML='<div class="veh-paso">'+(v[1]?'<div class="veh-tit">'+esc(v[1]+(v[2]?' '+v[2]:''))+'</div>':'')+'<p>'+paso+'</p>'+(L?'<div class="veh-mots">'+L.map((x,i)=>'<button onclick="vehMotor('+i+')">'+esc(x[0])+(x[1]?'<span>'+esc(x[1])+'</span>':'')+'</button>').join('')+'</div>':'')+'</div>';
+}
+function vehMotor(i){document.getElementById('vh3').value=String(i);vehSel(3);window.scrollTo(0,0);}
 function vehSel(k){
   var v=[0,1,2,3].map(i=>document.getElementById('vh'+i).value),T=VEH.T,abc=(a,b)=>a.localeCompare(b,'es',{numeric:true});
-  if(k===0){if(v[0])vehLlenar(1,Object.keys(T[v[0]]).sort(abc).map(x=>[x,x]),'Elegí la marca');else vehLimpiar();return;}
-  if(k===1){if(v[1])vehLlenar(2,Object.keys(T[v[0]][v[1]]).sort(abc).map(x=>[x,x]),'Elegí el modelo');else vehLlenar(2,null);return;}
+  if(k===0){if(v[0])vehLlenar(1,Object.keys(T[v[0]]).sort(abc).map(x=>[x,x]),'Elegí la marca');else vehLimpiar();return vehGuia(v.slice(0,1));}
+  if(k===1){if(v[1])vehLlenar(2,Object.keys(T[v[0]][v[1]]).sort(abc).map(x=>[x,x]),'Elegí el modelo');else vehLlenar(2,null);return vehGuia(v.slice(0,2));}
   var L=v[2]?T[v[0]][v[1]][v[2]]:null;
-  if(k===2){if(!L)return vehLlenar(3,null);vehLlenar(3,L.map((x,i)=>[i,x[0]+(x[1]?' · '+x[1]:'')]),'Elegí el motor ('+L.length+')');if(L.length===1){document.getElementById('vh3').value='0';vehSel(3);}return;}
-  if(v[3]!=='')vehMostrar(v,L[+v[3]]);
+  if(k===2){if(!L){vehLlenar(3,null);return vehGuia(v.slice(0,2));}vehLlenar(3,L.map((x,i)=>[i,x[0]+(x[1]?' · '+x[1]:'')]),'Elegí el motor ('+L.length+')');if(L.length===1){document.getElementById('vh3').value='0';vehSel(3);}else vehGuia(v.slice(0,3),L);return;}
+  if(v[3]!=='')vehMostrar(v,L[+v[3]]);else vehGuia(v.slice(0,3),L);
 }
 function vehMostrar(v,f){
   if(!_vehPor||_vehPor.idx!==INDEX){_vehPor=new Map();_vehPor.idx=INDEX;INDEX.forEach(e=>e.ct.forEach(t=>{const k=t.brand+'|'+t.n;if(!_vehPor.has(k))_vehPor.set(k,e)}));}
@@ -1263,7 +1277,7 @@ fetch('filterEQ_data.json?v=79').then(function(r){
   }).then(function(imgs){
     IMGS=imgs;
     // refrescar la vista actual para que aparezcan las fotos ya cargadas
-    if(typeof renderPage==='function') renderPage();
+    if(typeof renderPage==='function'&&!(vehInfo&&!filteredData.length)) renderPage();
   }).catch(function(e){
     console.error('Error cargando filterEQ_imgs.json (las fotos no se mostrarán)', e);
   });
