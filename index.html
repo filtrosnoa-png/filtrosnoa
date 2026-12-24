@@ -106,6 +106,13 @@ main{flex:1;padding:16px 20px;max-width:1400px;width:100%;margin:0 auto}
 .vh-panel select:disabled{opacity:.4}
 .veh-tit{grid-column:1/-1;font-size:17px;font-weight:700;line-height:1.35}
 .veh-tit small{display:block;font-size:13px;font-weight:400;color:var(--muted2);margin-top:3px}
+.veh-lab{display:none}
+@media(min-width:900px){
+  .veh-grid{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
+  .veh-grid .veh-h{display:none}
+  .veh-grid:has(.card.open){align-items:start}
+  .veh-lab{display:block;padding:9px 13px;font-size:14px;font-weight:700;color:var(--accent);border-bottom:1px solid var(--border2)}
+}
 @media(max-width:640px){header:has(.vh-panel.open){position:static}}
 .veh-paso{max-width:1000px;padding:6px 2px}.veh-paso p{font-size:16px;color:var(--accent);font-weight:600;margin:8px 0 14px}
 .veh-mots{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:9px}
@@ -1177,7 +1184,7 @@ function renderPage(){
   hideMaestraBtn();
   const totalPages=Math.ceil(filteredData.length/PAGE_SIZE);
   const start=(currentPage-1)*PAGE_SIZE;const slice=filteredData.slice(start,start+PAGE_SIZE);
-  let html='<div class="grid">';
+  let html='<div class="grid'+(vehInfo?' veh-grid':'')+'">';
   if(vehInfo)html+='<div class="veh-tit">'+esc(vehInfo.tit)+(vehInfo.falta.length?'<small>Sin equivalente cargado para: '+esc(vehInfo.falta.join(', '))+'</small>':'')+'</div>';
   slice.forEach(({entry,mb,ia,ir,im,mdiff,mdim,_ant,ref,veh,vMann},li)=>{
     if(veh&&(li===0||slice[li-1].veh!==veh))html+='<div class="veh-h">'+esc(veh)+'</div>';
@@ -1233,7 +1240,7 @@ function renderPage(){
     var thumbHtml=thumbSrc
       ?('<div class="img-panel"><img src="'+thumbSrc+'" alt="" loading="lazy"><span class="ftype-mini" style="background:'+ftc.bg+';color:'+ftc.c+';border:1px solid '+ftc.bb+'">'+ftc.e+'</span></div>')
       :('<div class="img-panel"><span style="font-size:20px;display:block;text-align:center;padding-top:12px">'+ftc.e+'</span><span class="ftype-mini" style="background:'+ftc.bg+';color:'+ftc.c+';border:1px solid '+ftc.bb+';bottom:5px">'+ftc.l.substring(0,4)+'</span></div>');
-    html+=`<div class="card${isOpen?' open':''}" data-cid="${cid}" onclick="toggle(${gi})">
+    html+=`<div class="card${isOpen?' open':''}" data-cid="${cid}" onclick="toggle(${gi})">${veh?'<div class="veh-lab">'+esc(veh)+'</div>':''}
       <div class="card-top">${thumbHtml}<div class="card-info"><span class="source-badge" style="background:${pcolor}22;color:${pcolor};border:1px solid ${pcolor}44">${esc(pb)}</span>` + ftBadge(ft) + `<div class="main-code" style="color:${pcolor}">${hlCode(pc,lastQuery)}</div>${applic?`<div class="applic">${ia&&!mb.length?hlText(applic,lastQuery):esc(applic)}</div>`:''}${matchInfo}</div><svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg></div>
       ${rec.m?renderMedidas(rec.m):""}${rec.r?'<div style="padding:0 12px 6px">'+renderRosca(rec.r,rec.rc)+'</div>':""}
       <div class="preview-row">${porApp?(cp.hay?'':'<span class="sin-lista">Fuera de lista</span>')+pvProp:pv}</div>${body}</div>`;
