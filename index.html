@@ -162,6 +162,7 @@ main{flex:1;padding:16px 20px;max-width:1400px;width:100%;margin:0 auto}
 .prop-pill .pl{font-size:10px;font-weight:700;letter-spacing:.4px}
 .brands-grid.propias .bvalue{font-size:16px;font-weight:700}
 .sin-lista{font-size:11px;font-weight:700;padding:5px 9px;border-radius:8px;border:1px dashed var(--border2);color:var(--muted2);align-self:center}
+.ver-ant{display:block;margin:16px auto;padding:11px 18px;border-radius:8px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-size:14px;font-weight:600;cursor:pointer}
 .equiv-mas{padding:0 14px 12px}
 .equiv-mas summary{cursor:pointer;padding:8px 0;font-size:13px;opacity:.8}
 .mot-mas summary{cursor:pointer;font-size:12px;color:var(--muted2);padding:8px 0}
@@ -921,7 +922,7 @@ function motorDeRec(rec){
 function motorConsulta(q){
   const ws=motorTxt(q).split(/[^a-z0-9.]+/).filter(Boolean);let y=0;
   const p=ws.filter((w,i)=>{if(i>0&&/^(19[5-9]\d|20[0-4]\d)$/.test(w)){y=+w;return false}return true});
-  return p.length&&(p.some(w=>/[a-z]{2}/.test(w))||(p.length>1&&/^\d{3}$/.test(p[0])&&/^\d\.\d$/.test(p[1])))?{p,y}:null;
+  return p.length&&(p.some(w=>/[a-z]{2}/.test(w))||((y||p.length>1)&&/^[a-z]\d{1,2}$/.test(p[0]))||(p.length>1&&/^\d{3}$/.test(p[0])&&/^\d\.\d$/.test(p[1])))?{p,y}:null;
 }
 function motorCoincide(x,c){
   if(!c)return false;
@@ -929,6 +930,32 @@ function motorCoincide(x,c){
   if(!c.p.every((w,i)=>x.w.some(t=>/^\d+$/.test(w)||(i<c.p.length-1&&!w.includes('.')&&(w.length<4||MOTOR_PAL.has(w)))?t===w:t.startsWith(w))))return false;
   if(/^\d+$/.test(c.p[0])&&!x.m.includes(c.p[0]))return false;
   return !c.y||!x.y||(c.y>=x.y[0]&&c.y<=x.y[1]);
+}
+// Los catalogos dejan "2001 →" sin decir cuando termino. Con un año en la busqueda, una fila abierta se toma
+// como modelo anterior si otro filtro del MISMO tipo tiene el mismo modelo, version y motor desde 3 años despues o mas.
+function motorClave(f){
+  const mod=motorTxt(f[1]).replace(/\(.*?\)/g,'').split('/')[0].replace(/\b(i|ii|iii|iv|v|vi|vii|viii|mk)\b/g,'').replace(/[^a-z0-9]/g,'');
+  const t=motorTxt(f[2]),i=t.lastIndexOf(' - '),ver=i>0&&!/\d\.\d|\d{4}/.test(t.slice(0,i))?t.slice(0,i).replace(/[^a-z0-9]/g,''):'',mt=i>0&&ver?t.slice(i):t;
+  const c=mt.match(/\b(\d\.\d)/)||mt.match(/\b([1-6]\d)00\b/);if(!c)return null;
+  const cil=c[1].length===2?c[1][0]+'.'+c[1][1]:c[1];
+  return[motorTxt(f[0]),mod,ver,cil,/diesel|\bt?d\b|tdi|\bdi\b|hdi|sdi|d-4d|dci|cdi|jtd|crdi|tdci|multijet/.test(mt)?'d':'n'].join('|');
+}
+function marcarAnteriores(res,mc){
+  // misma potencia = mismo motor que siguio: no se oculta. Sin motor en la busqueda ("hilux 2012") alcanza con 8 años de diferencia
+  const cv=m=>(motorTxt(m.f[2]).match(/(\d+)\s*cv/)||[])[1]||'',gen=k=>k.split('|').slice(0,3).join('|'),sinMotor=!mc.p.some(w=>/^\d\.\d/.test(w));
+  const nuevo={},tipo=x=>getFilterType(x.entry.rec)+(/secundario/i.test((x.entry.rec.m||{}).t||'')?'2':'');
+  res.forEach(x=>{
+    x._ant=0;x._mf=x.im?x.entry.mo.filter(m=>motorCoincide(m,mc)):[];
+    x._mf.forEach(m=>{if(m.solo||!m.y||!m.y[0])return;const k=motorClave(m.f);if(k){const t=tipo(x)+'|';[t+k,t+gen(k)].forEach(q=>(nuevo[q]=nuevo[q]||[]).push([m.y[0],cv(m)]));}});
+  });
+  res.forEach(x=>{
+    if(!x._mf.length)return;
+    const vieja=m=>{if(!m.y||m.y[1]!==9999)return false;const k=motorClave(m.f);if(!k)return false;const t=tipo(x)+'|',c=cv(m);
+      return(nuevo[t+k]||[]).some(n=>n[0]-m.y[0]>=3&&(!c||n[1]!==c))||(sinMotor&&(nuevo[t+gen(k)]||[]).some(n=>n[0]-m.y[0]>=8));};
+    const ok=x._mf.filter(m=>!vieja(m));
+    if(ok.length)x.im=ok.find(m=>!m.solo&&m.y)||ok[0];
+    else{x.im=x._mf.reduce((a,b)=>(b.y[0]>a.y[0]?b:a));x._ant=x.im.y[0]||1;}
+  });
 }
 let allBrands=new Set();
 let sortedBrands=[];
@@ -978,6 +1005,7 @@ function doSearch(){
   }).filter(Boolean);
   if(raw){
     const qn=norm(raw);
+    if(_mc&&_mc.y)marcarAnteriores(filteredData,_mc);
     filteredData.forEach(function(x){
       var best=3,ld=0;
       for(var k=0;k<x.entry.ct.length;k++){
@@ -989,15 +1017,18 @@ function doSearch(){
       x._s=best;x._ld=best===3?(x.im?(x.im.solo?1:0):2):ld;
     });
     filteredData.forEach(function(x){x._fl=esVehiculo(raw,x.mb)&&!codPropios(x.entry.rec).hay?1:0;});
-    filteredData.sort(function(a,b){return (a._fl-b._fl)||(a._s-b._s)||(a._ld-b._ld)||(a.entry.i-b.entry.i);});
-    if(raw!==_simQuery){_simQuery=raw;_showSimilar=false;}
+    filteredData.sort(function(a,b){return ((a._ant?1:0)-(b._ant?1:0))||(a._fl-b._fl)||(a._s-b._s)||(a._ld-b._ld)||(a.entry.i-b.entry.i);});
+    if(raw!==_simQuery){_simQuery=raw;_showSimilar=false;_verAnt=false;}
+    _nAnt=filteredData.filter(function(x){return x._ant;}).length;
+    if(_nAnt&&!_verAnt)filteredData=filteredData.filter(function(x){return !x._ant;});
     var exN=filteredData.filter(function(x){return x._s===0;}).length;
     if(exN>0&&exN<filteredData.length&&!_showSimilar){_hiddenSim=filteredData.length-exN;filteredData=filteredData.filter(function(x){return x._s===0;});}
     else _hiddenSim=0;
-  } else _hiddenSim=0;
+  } else {_hiddenSim=0;_nAnt=0;}
   currentPage=1;openCard=null;renderPage();
   document.getElementById('stats').innerHTML=`<strong>${filteredData.length.toLocaleString()}</strong> resultado${filteredData.length!==1?'s':''}`+(_hiddenSim?` · <a href="#" onclick="_showSimilar=true;doSearch();return false;" style="color:var(--accent,#f0a500);text-decoration:underline">ver ${_hiddenSim} similar${_hiddenSim!==1?'es':''}</a>`:'');
 }
+var _nAnt=0,_verAnt=false;
 var _simQuery='',_showSimilar=false,_hiddenSim=0;
 function clearSearch(){document.getElementById('searchInput').value='';doSearch();document.getElementById('searchInput').focus()}
 
@@ -1055,7 +1086,7 @@ function renderPage(){
   const totalPages=Math.ceil(filteredData.length/PAGE_SIZE);
   const start=(currentPage-1)*PAGE_SIZE;const slice=filteredData.slice(start,start+PAGE_SIZE);
   let html='<div class="grid">';
-  slice.forEach(({entry,mb,ia,ir,im,mdiff,mdim},li)=>{
+  slice.forEach(({entry,mb,ia,ir,im,mdiff,mdim,_ant},li)=>{
     const gi=start+li,rec=entry.rec,cid=`c${gi}`;
     const ft0=getFilterType(rec);
     const pborder=isTubularAir(rec)?['WIX','MAXFIL','EMAFI'].concat(BORDER.filter(b=>!['WIX','MAXFIL','EMAFI'].includes(b))):((ft0==='fuel'||ft0==='oil'||ft0==='hydraulic')?['WIX','MAXFIL','EMAFI','PROFILTER'].concat(BORDER.filter(b=>!['WIX','MAXFIL','EMAFI','PROFILTER'].includes(b))):BORDER);
@@ -1065,7 +1096,7 @@ function renderPage(){
     // si WIX no confirma el vehiculo, titular con otra marca propia antes que con WIX
     const otraCab=porApp&&ms1&&!(cp.c[ms1.b]||[]).includes(ms1.c.trim()),cab=otraCab?(propias.find(b=>b!=='WIX')||propias[0]):porApp?propias[0]:bkeys[0];
     const pb=ms1&&!otraCab?ms1.b:cab,pc=ms1&&!otraCab?ms1.c.trim():(porApp?cp.c[pb][0]:rec.b[pb]?.split(' / ')[0]||''),pcolor=BC[pb]||'#888';
-    const applic=(im&&!mb.length?im.f.slice(0,4).filter(Boolean).join(' ')+(im.solo?(otraCab?' · WIX no lo confirma':' · según '+im.b):''):'')||rec.a?.[0]||'',isOpen=openCard===gi;
+    const applic=(im&&!mb.length?im.f.slice(0,4).filter(Boolean).join(' ')+(im.solo?(otraCab?' · WIX no lo confirma':' · según '+im.b):'')+(_ant?' · modelo anterior, verificar':''):'')||rec.a?.[0]||'',isOpen=openCard===gi;
     const recImgs=getImagesForRec(rec),imgBrands=Object.keys(recImgs),thumbSrc=getBestThumb(rec);
 
     let matchInfo='';
@@ -1110,7 +1141,9 @@ function renderPage(){
       ${rec.m?renderMedidas(rec.m):""}${rec.r?'<div style="padding:0 12px 6px">'+renderRosca(rec.r,rec.rc)+'</div>':""}
       <div class="preview-row">${porApp?(cp.hay?'':'<span class="sin-lista">Fuera de lista</span>')+pvProp:pv}</div>${body}</div>`;
   });
-  html+='</div>';main.innerHTML=html;
+  html+='</div>';
+  if(_nAnt&&!msActive&&lastQuery&&currentPage===totalPages)html+=`<button class="ver-ant" onclick="_verAnt=!_verAnt;var y=window.scrollY;doSearch();window.scrollTo(0,y)">${_verAnt?'Ocultar':'Ver'} ${_nAnt} filtro${_nAnt>1?'s':''} de modelos anteriores</button>`;
+  main.innerHTML=html;
   document.querySelectorAll('.card[data-cid]').forEach((el,idx)=>{el._rec=slice[idx]?.entry?.rec});
   pag.innerHTML=totalPages>1?`<button onclick="gp(${currentPage-1})" ${currentPage===1?'disabled':''}>← Anterior</button><span class="page-info">Página ${currentPage} de ${totalPages}</span><button onclick="gp(${currentPage+1})" ${currentPage===totalPages?'disabled':''}>Siguiente →</button>`:'';
 }
