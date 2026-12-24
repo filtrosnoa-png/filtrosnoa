@@ -946,8 +946,14 @@ function marcarAnteriores(res,mc){
   const nuevo={},tipo=x=>getFilterType(x.entry.rec)+(/secundario/i.test((x.entry.rec.m||{}).t||'')?'2':'');
   res.forEach(x=>{
     x._ant=0;x._mf=x.im?x.entry.mo.filter(m=>motorCoincide(m,mc)):[];
-    x._mf.forEach(m=>{if(m.solo||!m.y||!m.y[0])return;const k=motorClave(m.f);if(k){const t=tipo(x)+'|';[t+k,t+gen(k)].forEach(q=>(nuevo[q]=nuevo[q]||[]).push([m.y[0],cv(m)]));}});
   });
+  // la referencia sale de todo el catalogo: aunque el modelo nuevo tambien haya terminado, el viejo sigue siendo viejo
+  const sinY={p:mc.p,y:0};
+  INDEX.forEach(e=>{let t='';e.mo.forEach(m=>{
+    if(m.solo||!m.y||!m.y[0]||m.y[0]>mc.y||!motorCoincide(m,sinY))return;
+    const k=motorClave(m.f);if(!k)return;t=t||tipo({entry:e})+'|';
+    [t+k,t+gen(k)].forEach(q=>(nuevo[q]=nuevo[q]||[]).push([m.y[0],cv(m)]));
+  });});
   res.forEach(x=>{
     if(!x._mf.length)return;
     const vieja=m=>{if(!m.y||m.y[1]!==9999)return false;const k=motorClave(m.f);if(!k)return false;const t=tipo(x)+'|',c=cv(m);
@@ -1020,7 +1026,8 @@ function doSearch(){
     filteredData.sort(function(a,b){return ((a._ant?1:0)-(b._ant?1:0))||(a._fl-b._fl)||(a._s-b._s)||(a._ld-b._ld)||(a.entry.i-b.entry.i);});
     if(raw!==_simQuery){_simQuery=raw;_showSimilar=false;_verAnt=false;}
     _nAnt=filteredData.filter(function(x){return x._ant;}).length;
-    if(_nAnt&&!_verAnt)filteredData=filteredData.filter(function(x){return !x._ant;});
+    _soloAnt=_nAnt===filteredData.length;
+    if(_nAnt&&!_verAnt&&!_soloAnt)filteredData=filteredData.filter(function(x){return !x._ant;});
     var exN=filteredData.filter(function(x){return x._s===0;}).length;
     if(exN>0&&exN<filteredData.length&&!_showSimilar){_hiddenSim=filteredData.length-exN;filteredData=filteredData.filter(function(x){return x._s===0;});}
     else _hiddenSim=0;
@@ -1028,7 +1035,7 @@ function doSearch(){
   currentPage=1;openCard=null;renderPage();
   document.getElementById('stats').innerHTML=`<strong>${filteredData.length.toLocaleString()}</strong> resultado${filteredData.length!==1?'s':''}`+(_hiddenSim?` · <a href="#" onclick="_showSimilar=true;doSearch();return false;" style="color:var(--accent,#f0a500);text-decoration:underline">ver ${_hiddenSim} similar${_hiddenSim!==1?'es':''}</a>`:'');
 }
-var _nAnt=0,_verAnt=false;
+var _nAnt=0,_verAnt=false,_soloAnt=false;
 var _simQuery='',_showSimilar=false,_hiddenSim=0;
 function clearSearch(){document.getElementById('searchInput').value='';doSearch();document.getElementById('searchInput').focus()}
 
@@ -1142,7 +1149,7 @@ function renderPage(){
       <div class="preview-row">${porApp?(cp.hay?'':'<span class="sin-lista">Fuera de lista</span>')+pvProp:pv}</div>${body}</div>`;
   });
   html+='</div>';
-  if(_nAnt&&!msActive&&lastQuery&&currentPage===totalPages)html+=`<button class="ver-ant" onclick="_verAnt=!_verAnt;var y=window.scrollY;doSearch();window.scrollTo(0,y)">${_verAnt?'Ocultar':'Ver'} ${_nAnt} filtro${_nAnt>1?'s':''} de modelos anteriores</button>`;
+  if(_nAnt&&!_soloAnt&&!msActive&&lastQuery&&currentPage===totalPages)html+=`<button class="ver-ant" onclick="_verAnt=!_verAnt;var y=window.scrollY;doSearch();window.scrollTo(0,y)">${_verAnt?'Ocultar':'Ver'} ${_nAnt} filtro${_nAnt>1?'s':''} de modelos anteriores</button>`;
   main.innerHTML=html;
   document.querySelectorAll('.card[data-cid]').forEach((el,idx)=>{el._rec=slice[idx]?.entry?.rec});
   pag.innerHTML=totalPages>1?`<button onclick="gp(${currentPage-1})" ${currentPage===1?'disabled':''}>← Anterior</button><span class="page-info">Página ${currentPage} de ${totalPages}</span><button onclick="gp(${currentPage+1})" ${currentPage===totalPages?'disabled':''}>Siguiente →</button>`:'';
@@ -1161,7 +1168,7 @@ fetch('filterEQ_data.json?v=78').then(function(r){
   buildIndex();
   renderPills();renderPage();
   // Motor y año: archivo aparte; si falla, la app sigue igual que siempre
-  fetch('filterEQ_motor.json?v=14').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(m){
+  fetch('filterEQ_motor.json?v=15').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(m){
     MOTOR=m;buildIndex();
     if(lastQuery&&openCard===null&&currentPage===1&&!msActive) doSearch();
   }).catch(function(e){console.error('Error cargando filterEQ_motor.json', e);});
