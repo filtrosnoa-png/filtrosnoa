@@ -973,7 +973,7 @@ function armarRefs(){
   INDEX.forEach(e=>e.ct.forEach(t=>{(por[t.brand+'|'+nRef(t.v)]=por[t.brand+'|'+nRef(t.v)]||[]).push(e)}));
   REFS=new Map();
   Object.entries(_refsCrudo).forEach(([src,m])=>Object.entries(m).forEach(([c,txt])=>{
-    const es=por[src+'|'+nRef(c)];if(!es)return;
+    const j=c.indexOf('|'),es=por[j<0?src+'|'+nRef(c):c.slice(0,j)+'|'+nRef(c.slice(j+1))];if(!es)return;
     txt.split('|').forEach(g=>{const i=g.indexOf(':'),marca=g.slice(0,i);g.slice(i+1).split(',').forEach(num=>{
       const k=nRef(num);if(!REFS.has(k))REFS.set(k,[]);es.forEach(e=>REFS.get(k).push({e,src,c,marca,num}));});});
   }));
@@ -981,7 +981,7 @@ function armarRefs(){
 function buscarRefs(raw){
   const k=nRef(raw);if(!REFS||k.length<5||!/\d{2}/.test(k))return[];
   const v=new Map();(REFS.get(k)||[]).forEach(h=>{const x=v.get(h.e)||[];if(!x.some(y=>y.src===h.src))x.push(h);v.set(h.e,x);});
-  const val={WIX:3,MANN:2,EMAFI:1},pt=l=>l.reduce((a,h)=>a+val[h.src],0);
+  const val={WIX:3,MANN:2,WEGA:2,EMAFI:1},pt=l=>l.reduce((a,h)=>a+val[h.src],0);
   return[...v.entries()].sort((a,b)=>pt(b[1])-pt(a[1])).map(([entry,ref])=>({entry,match:true,mb:[],ia:false,ir:false,im:null,ref}));
 }
 let allBrands=new Set();
@@ -1137,7 +1137,7 @@ function renderPage(){
       var proxStr=mdiff===0?'exacto':'\xb1'+mdiff.toFixed(0)+'mm';
       matchInfo='<div class="match-source"><span class="mlabel">Medida:</span><span class="prox-badge">'+mdim+'mm ('+proxStr+')</span></div>';
     } else if(ref){
-      matchInfo='<div class="match-source"><span class="ref-tag">'+esc(ref[0].marca+' '+ref[0].num)+'</span> <span class="mlabel">según catálogo '+esc(ref.map(h=>(h.src==='MANN'?'Mann':h.src==='EMAFI'?'Emafi':h.src)).join(' y '))+'</span></div>';
+      matchInfo='<div class="match-source"><span class="ref-tag">'+esc(ref[0].marca+' '+ref[0].num)+'</span> <span class="mlabel">según catálogo '+esc(ref.map(h=>(h.src==='MANN'?'Mann':h.src==='EMAFI'?'Emafi':h.src==='WEGA'?'Wega':h.src)).join(' y '))+'</span></div>';
     } else if(lastQuery){const om=mb.filter(b=>b!==pb&&(!porApp||PROPIAS.includes(b)));if(om.length)matchInfo=`<div class="match-source"><span class="mlabel">en:</span>${om.map(b=>`<span class="match-tag" style="background:${BC[b]||'#888'}18;color:${BC[b]||'#888'};border:1px solid ${BC[b]||'#888'}33">${esc(b)}</span>`).join('')}</div>`;else if(ir)matchInfo='<div class="match-source"><span class="mlabel">en:</span><span class="match-tag" style="background:rgba(251,146,60,.15);color:#fb923c;border:1px solid rgba(251,146,60,.4)">Rosca</span></div>';else if(ia&&!mb.length)matchInfo=`<div class="match-source"><span class="mlabel">en:</span><span class="match-tag" style="background:#3a7ffc18;color:#3a7ffc;border:1px solid #3a7ffc33">Vehículo</span></div>`;}
 
     const pvBrands=[...new Set([...mb,...bkeys])].filter(b=>b!==pb).slice(0,5);
@@ -1188,7 +1188,7 @@ function toggle(idx){openCard=openCard===idx?null:idx;renderPage()}
 function gp(p){currentPage=p;openCard=null;renderPage();window.scrollTo({top:0,behavior:'smooth'})}
 console.log('FilterEQ version 116 - busqueda muestra solo codigo exacto (con link para ver similares)');
 document.getElementById('stats').innerHTML='Cargando catálogo...';
-fetch('filterEQ_data.json?v=78').then(function(r){
+fetch('filterEQ_data.json?v=79').then(function(r){
   if(!r.ok) throw new Error('HTTP '+r.status);
   return r.json();
 }).then(function(data){
@@ -1196,15 +1196,15 @@ fetch('filterEQ_data.json?v=78').then(function(r){
   buildIndex();
   renderPills();renderPage();
   // Motor y año: archivo aparte; si falla, la app sigue igual que siempre
-  fetch('filterEQ_motor.json?v=15').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(m){
+  fetch('filterEQ_motor.json?v=16').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(m){
     MOTOR=m;buildIndex();armarRefs();
     if(lastQuery&&openCard===null&&currentPage===1&&!msActive) doSearch();
   }).catch(function(e){console.error('Error cargando filterEQ_motor.json', e);});
-  fetch('filterEQ_lista.json?v=2').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(l){
+  fetch('filterEQ_lista.json?v=3').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(l){
     [['fuera',FUERA],['mas',MAS]].forEach(function(p){Object.entries(l[p[0]]).forEach(function(e){e[1].forEach(function(c){p[1].add(e[0]+'|'+c);});});});
     if(lastQuery&&openCard===null&&currentPage===1&&!msActive) doSearch();
   }).catch(function(e){console.error('Error cargando filterEQ_lista.json', e);});
-  fetch('filterEQ_refs.json?v=1').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(x){
+  fetch('filterEQ_refs.json?v=2').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(x){
     _refsCrudo=x;armarRefs();
     if(lastQuery&&!filteredData.length&&!msActive) doSearch();
   }).catch(function(e){console.error('Error cargando filterEQ_refs.json', e);});
