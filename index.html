@@ -651,7 +651,7 @@ var VEH=null,vehInfo=null,_vehPor=null;
 function vehLlenar(k,ops,txt){
   for(var i=k;i<4;i++){var e=document.getElementById('vh'+i);e.innerHTML='<option value="">'+['Tipo','Marca','Modelo','Motor y año'][i]+'</option>';e.disabled=true;}
   if(!ops)return;var s=document.getElementById('vh'+k);
-  s.innerHTML='<option value="">'+txt+'</option>'+ops.map(function(o){return '<option value="'+esc(o[0]).replace(/"/g,'&quot;')+'">'+esc(o[1])+'</option>'}).join('');s.disabled=false;
+  s.innerHTML='<option value="">'+txt+'</option>'+ops.map(function(o){return '<option value="'+esc(String(o[0])).replace(/"/g,'&quot;')+'">'+esc(o[1])+'</option>'}).join('');s.disabled=false;
 }
 function vehLimpiar(){vehInfo=null;if(VEH)vehLlenar(0,Object.keys(VEH.T).map(t=>[t,t]),'Elegí el tipo');}
 function toggleVeh(){
