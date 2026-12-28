@@ -582,7 +582,7 @@ let IMGS={};
 
 const BORDER=['EMAFI','MAXFIL','PROFILTER','WIX','FARO','RACOR','MANN','WEGA','FRAM','MARENO','MASTERFILT','HASTING','LANSS','TECNECO','SAKURA','MAHLE','TECFIL','PRIX','PUROLATOR','BALDWIN','FAMEL','FLEETGUARD','DONALDSON','RUTAFIL','OCUATRO','FORD','MOTORCRAFT','JSFILTER','OEM','OTRAS','OTROS'];
 const BC={EMAFI:'#f0a500',MAXFIL:'#3a7ffc',PROFILTER:'#1ec98a',WIX:'#e0534a',MANN:'#c084fc',WEGA:'#38bdf8',FRAM:'#fb923c',MARENO:'#a3e635',MASTERFILT:'#f472b6',HASTING:'#e2b714',LANSS:'#a78bfa',TECNECO:'#34d399',FARO:'#fbbf24',RACOR:'#ef4444',SAKURA:'#f9a8d4',MAHLE:'#93c5fd',TECFIL:'#f87171',PRIX:'#6ee7b7',PUROLATOR:'#d946ef',BALDWIN:'#fb7185',FAMEL:'#a78bfa',FLEETGUARD:'#67e8f9',DONALDSON:'#818cf8',RUTAFIL:'#f59e0b',OCUATRO:'#2dd4bf',FORD:'#2563eb',MOTORCRAFT:'#0891b2',JSFILTER:'#84cc16',OEM:'#94a3b8',OTRAS:'#cbd5e1',OTROS:'#cbd5e1'};
-const IMG_BRANDS=['EMAFI','PROFILTER','MAXFIL','WIX','FARO','WEGA'];
+const IMG_BRANDS=['EMAFI','PROFILTER','MAXFIL','WIX','FARO']; // Wega solo para cruzar referencias, sin fotos
 const PAGE_SIZE=30;
 let currentPage=1,filteredData=[],activeBrands=new Set(),openCard=null,lastQuery='';
 const cardImgBrand=new WeakMap(); // foto elegida, por registro (no por posicion)
@@ -635,9 +635,9 @@ function getBestThumbTyped(rec,ft){
       var cc=codes[i].trim();
       if(cc.indexOf('CF')===0&&IMGS.PROFILTER&&IMGS.PROFILTER[cc])return IMGS.PROFILTER[cc];
     }
-    return getBestThumbFromImgs(imgs,['WIX','EMAFI','MAXFIL','PROFILTER','FARO','WEGA']);
+    return getBestThumbFromImgs(imgs,['WIX','EMAFI','MAXFIL','PROFILTER','FARO']);
   }
-  var order=(ft==='fuel'||ft==='oil')?['WIX','MAXFIL','EMAFI','PROFILTER','FARO','WEGA']:['WIX','EMAFI','MAXFIL','PROFILTER','FARO','WEGA'];
+  var order=(ft==='fuel'||ft==='oil')?['WIX','MAXFIL','EMAFI','PROFILTER','FARO']:['WIX','EMAFI','MAXFIL','PROFILTER','FARO'];
   return getBestThumbFromImgs(imgs,order);
 }
 function renderRosca(r,rc){
@@ -1259,7 +1259,7 @@ function toggle(idx){openCard=openCard===idx?null:idx;renderPage()}
 function gp(p){currentPage=p;openCard=null;renderPage();window.scrollTo({top:0,behavior:'smooth'})}
 console.log('FilterEQ version 116 - busqueda muestra solo codigo exacto (con link para ver similares)');
 document.getElementById('stats').innerHTML='Cargando catálogo...';
-fetch('filterEQ_data.json?v=90').then(function(r){
+fetch('filterEQ_data.json?v=91').then(function(r){
   if(!r.ok) throw new Error('HTTP '+r.status);
   return r.json();
 }).then(function(data){
@@ -1281,7 +1281,7 @@ fetch('filterEQ_data.json?v=90').then(function(r){
   }).catch(function(e){console.error('Error cargando filterEQ_refs.json', e);});
   // Las imágenes se cargan aparte, en segundo plano, para que la búsqueda
   // esté disponible de inmediato sin esperar los ~23MB de fotos.
-  fetch('filterEQ_imgs.json?v=72').then(function(r){
+  fetch('filterEQ_imgs.json?v=73').then(function(r){
     if(!r.ok) throw new Error('HTTP '+r.status);
     return r.json();
   }).then(function(imgs){
