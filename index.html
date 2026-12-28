@@ -1175,9 +1175,9 @@ function codBuscado(entry,q,mb){
 // foto de esa marca en la ficha: primero la del código pedido
 function fotoMarca(rec,b,c){
   const bi=IMGS[b];if(!bi||!rec.b[b])return null;
-  const cs=rec.b[b].split(' / ').map(x=>x.trim()),k=c&&cs.includes(c)&&bi[c]?c:cs.find(x=>bi[x]);return k?{src:bi[k],b,c:k}:null;
+  const cs=rec.b[b].split(' / ').map(x=>x.trim()),k=c&&cs.includes(c)&&bi[c]?c:cs.find(x=>bi[x]);return k?{src:bi[k],b,c:k}:b==='EMAFI'&&rec.il&&bi[rec.il]?{src:bi[rec.il],b,c:rec.il,il:true}:null;
 }
-const fotoDe=(f,sb)=>sb&&f&&!(f.b===sb.b&&f.c===sb.c)?'Foto: '+f.b+' '+f.c:'';
+const fotoDe=(f,sb)=>f&&f.il?'Imagen ilustrativa':sb&&f&&!(f.b===sb.b&&f.c===sb.c)?'Foto: '+f.b+' '+f.c:'';
 const esVehiculo=(q,mb)=>!!q&&(!mb.length||!/\d/.test(q)); // sin numeros ("scania", "hilux") es un vehiculo, no un codigo
 function renderPage(){
   const main=document.getElementById('main'),pag=document.getElementById('pagination');
@@ -1225,10 +1225,11 @@ function renderPage(){
     const sb=(!veh&&!msActive&&!porApp&&lastQuery)?codBuscado(entry,lastQuery,mb):null;
     const pb=sb?sb.b:ms1&&!otraCab?ms1.b:cab,pc=sb?sb.c:ms1&&!otraCab?ms1.c.trim():(porApp?cp.c[pb][0]:rec.b[pb]?.split(' / ')[0]||''),pcolor=BC[pb]||'#888';
     const applic=(im&&!mb.length?im.f.slice(0,4).filter(Boolean).join(' ')+(im.solo?(otraCab?' · WIX no lo confirma':' · según '+im.b):'')+(_ant?' · modelo anterior, verificar':''):'')||rec.a?.[0]||'',isOpen=openCard===gi;
-    const recImgs=getImagesForRec(rec),imgBrands=Object.keys(recImgs);
+    const recImgs=getImagesForRec(rec);
     // con código propio: su foto; si no tiene, la de una equivalencia, avisando de cuál es
-    const kit=/^El kit trae/.test(rec.d||''),ilu=esIlustrativa(rec),fSb=sb&&!kit&&!ilu?(fotoMarca(rec,sb.b,sb.c)||pborder.map(b=>fotoMarca(rec,b)).find(Boolean)||null):null;
+    const kit=/^El kit trae/.test(rec.d||''),ilu=esIlustrativa(rec),otrasF=sb&&!kit?pborder.map(b=>fotoMarca(rec,b)).filter(Boolean):[],fSb=sb&&!kit?(fotoMarca(rec,sb.b,sb.c)||otrasF.find(f=>!f.il)||otrasF[0]||null):null;
     if(fSb)recImgs[fSb.b]=fSb.src;
+    const imgBrands=IMG_BRANDS.filter(b=>recImgs[b]);
     const thumbSrc=fSb?fSb.src:getBestThumb(rec);
 
     let matchInfo='';
@@ -1250,7 +1251,7 @@ function renderPage(){
     if(isOpen){
       const sel=cardImgBrand.get(rec);const ab=(sel&&recImgs[sel])?sel:fSb?fSb.b:(imgBrands.find(b=>recImgs[b]===thumbSrc)||imgBrands[0]||'');const curSrc=recImgs[ab]||null;
       const tabsHtml=imgBrands.length>1?`<div class="img-tabs">${imgBrands.map(b=>{const co=BC[b]||'#888',a=b===ab;return`<button class="img-tab${a?' active':''}" data-brand="${b}" style="${a?`background:${co};color:#fff;border-color:${co}`:''}" onclick="event.stopPropagation();switchImgBrand('${cid}','${b}')">${esc(b)}</button>`}).join('')}</div>`:'';
-      const imgHtml=curSrc?`<div class="detail-img"><img src="${curSrc}" alt="Filtro" loading="lazy">${esIlustrativa(rec)?'<span class="ilus">Imagen ilustrativa</span>':''}${fSb?(t=>`<span class="ilus foto-de"${t?'':' style="display:none"'}>${esc(t)}</span>`)(fotoDe(fotoMarca(rec,ab,ab===sb.b?sb.c:''),sb)):''}</div>`:`<div class="detail-img"><span class="no-img">🔧</span></div>`;
+      const imgHtml=curSrc?`<div class="detail-img"><img src="${curSrc}" alt="Filtro" loading="lazy">${ilu&&!fSb?'<span class="ilus">Imagen ilustrativa</span>':''}${fSb?(t=>`<span class="ilus foto-de"${t?'':' style="display:none"'}>${esc(t)}</span>`)(fotoDe(fotoMarca(rec,ab,ab===sb.b?sb.c:''),sb)):''}</div>`:`<div class="detail-img"><span class="no-img">🔧</span></div>`;
       const bloque=(b,v)=>{const co=BC[b]||'#888',isM=mb.includes(b);return`<div class="brand-block${isM?' matched':''}" style="border-left-color:${co};--mc:${co}"><div class="blabel" style="color:${co}">${esc(b)}${isM?' ✓':''}</div><div class="bvalue">${hlCode(v,lastQuery)}</div></div>`};
       const otras=porApp?bkeys.map(b=>[b,rec.b[b].split(' / ').map(c=>c.trim()).filter(c=>c&&!(cp.c[b]||[]).includes(c)).join(' / ')]).filter(x=>x[1]):[];
       const cods=b=>rec.b[b].split(' / ').map(c=>c.trim()).filter(Boolean),tit=(t,l)=>l.length?`<div class="grupo-tit">${t}</div>`+l.map(x=>bloque(...x)).join(''):'';
@@ -1272,7 +1273,7 @@ function renderPage(){
     var ft=ft0;
     var ftc=FTYPE[ft]||FTYPE.other;
     var thumbHtml=thumbSrc
-      ?('<div class="img-panel"><img src="'+thumbSrc+'" alt="" loading="lazy">'+(esIlustrativa(rec)?'<span class="ilus">Ilustrativa</span>':fotoDe(fSb,sb)?'<span class="ilus">Foto '+esc(fSb.b)+'</span>':'')+'<span class="ftype-mini" style="background:'+ftc.bg+';color:'+ftc.c+';border:1px solid '+ftc.bb+'">'+ftc.e+'</span></div>')
+      ?('<div class="img-panel"><img src="'+thumbSrc+'" alt="" loading="lazy">'+((fSb?fSb.il:ilu)?'<span class="ilus">Ilustrativa</span>':fotoDe(fSb,sb)?'<span class="ilus">Foto '+esc(fSb.b===sb.b?fSb.c:fSb.b)+'</span>':'')+'<span class="ftype-mini" style="background:'+ftc.bg+';color:'+ftc.c+';border:1px solid '+ftc.bb+'">'+ftc.e+'</span></div>')
       :('<div class="img-panel"><span style="font-size:20px;display:block;text-align:center;padding-top:12px">'+ftc.e+'</span><span class="ftype-mini" style="background:'+ftc.bg+';color:'+ftc.c+';border:1px solid '+ftc.bb+';bottom:5px">'+ftc.l.substring(0,4)+'</span></div>');
     html+=`<div class="card${isOpen?' open':''}" data-cid="${cid}" onclick="toggle(${gi})">${veh?'<div class="veh-lab">'+esc(veh)+'</div>':''}
       <div class="card-top">${thumbHtml}<div class="card-info"><span class="source-badge" style="background:${pcolor}22;color:${pcolor};border:1px solid ${pcolor}44">${esc(pb)}</span>` + ftBadge(ft) + `<div class="main-code" style="color:${pcolor}">${hlCode(pc,lastQuery)}</div>${applic?`<div class="applic">${ia&&!mb.length?hlText(applic,lastQuery):esc(applic)}</div>`:''}${matchInfo}</div><svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg></div>
@@ -1291,7 +1292,7 @@ function toggle(idx){openCard=openCard===idx?null:idx;renderPage()}
 function gp(p){currentPage=p;openCard=null;renderPage();window.scrollTo({top:0,behavior:'smooth'})}
 console.log('FilterEQ version 116 - busqueda muestra solo codigo exacto (con link para ver similares)');
 document.getElementById('stats').innerHTML='Cargando catálogo...';
-fetch('filterEQ_data.json?v=93').then(function(r){
+fetch('filterEQ_data.json?v=94').then(function(r){
   if(!r.ok) throw new Error('HTTP '+r.status);
   return r.json();
 }).then(function(data){
@@ -1313,7 +1314,7 @@ fetch('filterEQ_data.json?v=93').then(function(r){
   }).catch(function(e){console.error('Error cargando filterEQ_refs.json', e);});
   // Las imágenes se cargan aparte, en segundo plano, para que la búsqueda
   // esté disponible de inmediato sin esperar los ~23MB de fotos.
-  fetch('filterEQ_imgs.json?v=75').then(function(r){
+  fetch('filterEQ_imgs.json?v=76').then(function(r){
     if(!r.ok) throw new Error('HTTP '+r.status);
     return r.json();
   }).then(function(imgs){
