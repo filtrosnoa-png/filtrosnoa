@@ -666,7 +666,7 @@ function toggleVeh(){
   var p=document.getElementById('vhPanel'),ab=p.classList.toggle('open');document.getElementById('vhToggle').classList.toggle('active',ab);
   if(!ab)return;collapseMedidaPanel();
   if(VEH)return;vehLlenar(0,null);
-  fetch('filterEQ_vehiculos.json?v=6').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(v){VEH=v;vehLimpiar();})
+  fetch('filterEQ_vehiculos.json?v=7').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(v){VEH=v;vehLimpiar();})
   .catch(function(e){console.error('Error cargando filterEQ_vehiculos.json', e);document.getElementById('vh0').innerHTML='<option>No se pudo cargar. Probá de nuevo.</option>';});
 }
 // mientras no se eligio el motor: dice que falta y, con el modelo elegido, muestra los motores como botones
@@ -1259,7 +1259,7 @@ function toggle(idx){openCard=openCard===idx?null:idx;renderPage()}
 function gp(p){currentPage=p;openCard=null;renderPage();window.scrollTo({top:0,behavior:'smooth'})}
 console.log('FilterEQ version 116 - busqueda muestra solo codigo exacto (con link para ver similares)');
 document.getElementById('stats').innerHTML='Cargando catálogo...';
-fetch('filterEQ_data.json?v=79').then(function(r){
+fetch('filterEQ_data.json?v=80').then(function(r){
   if(!r.ok) throw new Error('HTTP '+r.status);
   return r.json();
 }).then(function(data){
@@ -1275,7 +1275,7 @@ fetch('filterEQ_data.json?v=79').then(function(r){
     [['fuera',FUERA],['mas',MAS]].forEach(function(p){Object.entries(l[p[0]]).forEach(function(e){e[1].forEach(function(c){p[1].add(e[0]+'|'+c);});});});
     if(lastQuery&&openCard===null&&currentPage===1&&!msActive) doSearch();
   }).catch(function(e){console.error('Error cargando filterEQ_lista.json', e);});
-  fetch('filterEQ_refs.json?v=3').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(x){
+  fetch('filterEQ_refs.json?v=4').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(x){
     _refsCrudo=x;armarRefs();
     if(lastQuery&&!filteredData.length&&!msActive) doSearch();
   }).catch(function(e){console.error('Error cargando filterEQ_refs.json', e);});
