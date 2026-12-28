@@ -162,6 +162,9 @@ main{flex:1;padding:16px 20px;max-width:1400px;width:100%;margin:0 auto}
 .detail-top{display:flex;gap:12px;padding:14px}
 .detail-img{width:150px;min-width:150px;height:150px;background:var(--surface);border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid var(--border2);flex-shrink:0}
 .detail-img img{width:100%;height:100%;object-fit:contain;padding:6px}
+.ilus{position:absolute;left:0;right:0;bottom:0;background:rgba(10,14,22,.82);color:#f0c030;font-size:10px;font-weight:700;text-align:center;padding:3px 2px;line-height:1.2}
+.img-panel .ilus{top:0;bottom:auto;font-size:9px}
+.detail-img,.img-panel{position:relative}
 .detail-img .no-img{font-size:40px;opacity:.12}
 .brands-grid{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:7px;align-content:start}
 .brand-block{background:var(--surface);border-radius:6px;padding:7px 9px;border-left:3px solid var(--border2)}
@@ -956,8 +959,11 @@ function hlText(text,q){if(!q)return esc(text);return esc(text).replace(new RegE
 function getImagesForRec(rec){
   // kits WIX en caja: una sola foto para todos (los SC vienen sin caja)
   if(/^El kit trae/.test(rec.d||'')&&!/ SC$/.test(rec.b.WIX||'')&&IMGS.WIX&&IMGS.WIX['KIT WIX BOX'])return{WIX:IMGS.WIX['KIT WIX BOX']};
-  const r={};for(const b of IMG_BRANDS){const bi=IMGS[b];if(!bi||!rec.b[b])continue;for(const c of rec.b[b].split(' / '))if(bi[c.trim()]){r[b]=bi[c.trim()];break}}return r;
+  const r={};for(const b of IMG_BRANDS){const bi=IMGS[b];if(!bi||!rec.b[b])continue;for(const c of rec.b[b].split(' / '))if(bi[c.trim()]){r[b]=bi[c.trim()];break}}
+  // rec.il: sin foto propia todavía; se usa la de otro Emafi parecido y se avisa que es ilustrativa
+  if(rec.il&&!Object.keys(r).length&&IMGS.EMAFI&&IMGS.EMAFI[rec.il])r.EMAFI=IMGS.EMAFI[rec.il];return r;
 }
+function esIlustrativa(rec){return !!rec.il&&!IMG_BRANDS.some(b=>IMGS[b]&&(rec.b[b]||'').split(' / ').some(c=>IMGS[b][c.trim()]))}
 function getBestThumb(rec){return getBestThumbTyped(rec,getFilterType(rec));}
 
 let INDEX=[];
@@ -1219,7 +1225,7 @@ function renderPage(){
     if(isOpen){
       const sel=cardImgBrand.get(rec);const ab=(sel&&recImgs[sel])?sel:(imgBrands.find(b=>recImgs[b]===thumbSrc)||imgBrands[0]||'');const curSrc=recImgs[ab]||null;
       const tabsHtml=imgBrands.length>1?`<div class="img-tabs">${imgBrands.map(b=>{const co=BC[b]||'#888',a=b===ab;return`<button class="img-tab${a?' active':''}" data-brand="${b}" style="${a?`background:${co};color:#fff;border-color:${co}`:''}" onclick="event.stopPropagation();switchImgBrand('${cid}','${b}')">${esc(b)}</button>`}).join('')}</div>`:'';
-      const imgHtml=curSrc?`<div class="detail-img"><img src="${curSrc}" alt="Filtro" loading="lazy"></div>`:`<div class="detail-img"><span class="no-img">🔧</span></div>`;
+      const imgHtml=curSrc?`<div class="detail-img"><img src="${curSrc}" alt="Filtro" loading="lazy">${esIlustrativa(rec)?'<span class="ilus">Imagen ilustrativa</span>':''}</div>`:`<div class="detail-img"><span class="no-img">🔧</span></div>`;
       const bloque=(b,v)=>{const co=BC[b]||'#888',isM=mb.includes(b);return`<div class="brand-block${isM?' matched':''}" style="border-left-color:${co};--mc:${co}"><div class="blabel" style="color:${co}">${esc(b)}${isM?' ✓':''}</div><div class="bvalue">${hlCode(v,lastQuery)}</div></div>`};
       const otras=porApp?bkeys.map(b=>[b,rec.b[b].split(' / ').map(c=>c.trim()).filter(c=>c&&!(cp.c[b]||[]).includes(c)).join(' / ')]).filter(x=>x[1]):[];
       const blocks=(porApp?propias.map(b=>[b,cp.c[b].join(' / ')]):bkeys.map(b=>[b,rec.b[b]])).map(x=>bloque(...x)).join('');
@@ -1240,7 +1246,7 @@ function renderPage(){
     var ft=ft0;
     var ftc=FTYPE[ft]||FTYPE.other;
     var thumbHtml=thumbSrc
-      ?('<div class="img-panel"><img src="'+thumbSrc+'" alt="" loading="lazy"><span class="ftype-mini" style="background:'+ftc.bg+';color:'+ftc.c+';border:1px solid '+ftc.bb+'">'+ftc.e+'</span></div>')
+      ?('<div class="img-panel"><img src="'+thumbSrc+'" alt="" loading="lazy">'+(esIlustrativa(rec)?'<span class="ilus">Ilustrativa</span>':'')+'<span class="ftype-mini" style="background:'+ftc.bg+';color:'+ftc.c+';border:1px solid '+ftc.bb+'">'+ftc.e+'</span></div>')
       :('<div class="img-panel"><span style="font-size:20px;display:block;text-align:center;padding-top:12px">'+ftc.e+'</span><span class="ftype-mini" style="background:'+ftc.bg+';color:'+ftc.c+';border:1px solid '+ftc.bb+';bottom:5px">'+ftc.l.substring(0,4)+'</span></div>');
     html+=`<div class="card${isOpen?' open':''}" data-cid="${cid}" onclick="toggle(${gi})">${veh?'<div class="veh-lab">'+esc(veh)+'</div>':''}
       <div class="card-top">${thumbHtml}<div class="card-info"><span class="source-badge" style="background:${pcolor}22;color:${pcolor};border:1px solid ${pcolor}44">${esc(pb)}</span>` + ftBadge(ft) + `<div class="main-code" style="color:${pcolor}">${hlCode(pc,lastQuery)}</div>${applic?`<div class="applic">${ia&&!mb.length?hlText(applic,lastQuery):esc(applic)}</div>`:''}${matchInfo}</div><svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg></div>
@@ -1259,7 +1265,7 @@ function toggle(idx){openCard=openCard===idx?null:idx;renderPage()}
 function gp(p){currentPage=p;openCard=null;renderPage();window.scrollTo({top:0,behavior:'smooth'})}
 console.log('FilterEQ version 116 - busqueda muestra solo codigo exacto (con link para ver similares)');
 document.getElementById('stats').innerHTML='Cargando catálogo...';
-fetch('filterEQ_data.json?v=92').then(function(r){
+fetch('filterEQ_data.json?v=93').then(function(r){
   if(!r.ok) throw new Error('HTTP '+r.status);
   return r.json();
 }).then(function(data){
@@ -1281,7 +1287,7 @@ fetch('filterEQ_data.json?v=92').then(function(r){
   }).catch(function(e){console.error('Error cargando filterEQ_refs.json', e);});
   // Las imágenes se cargan aparte, en segundo plano, para que la búsqueda
   // esté disponible de inmediato sin esperar los ~23MB de fotos.
-  fetch('filterEQ_imgs.json?v=74').then(function(r){
+  fetch('filterEQ_imgs.json?v=75').then(function(r){
     if(!r.ok) throw new Error('HTTP '+r.status);
     return r.json();
   }).then(function(imgs){
