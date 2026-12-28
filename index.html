@@ -165,6 +165,7 @@ main{flex:1;padding:16px 20px;max-width:1400px;width:100%;margin:0 auto}
 .ilus{position:absolute;left:0;right:0;bottom:0;background:rgba(10,14,22,.82);color:#f0c030;font-size:10px;font-weight:700;text-align:center;padding:3px 2px;line-height:1.2}
 .img-panel .ilus{top:0;bottom:auto;font-size:9px}
 .detail-img,.img-panel{position:relative}
+.grupo-tit{grid-column:1/-1;font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--muted2);margin-top:6px}
 .detail-img .no-img{font-size:40px;opacity:.12}
 .brands-grid{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:7px;align-content:start}
 .brand-block{background:var(--surface);border-radius:6px;padding:7px 9px;border-left:3px solid var(--border2)}
@@ -1118,7 +1119,8 @@ function doSearch(){
       x._s=best;x._ld=best===3?(x.im?(x.im.solo?1:0):2):ld;
     });
     filteredData.forEach(function(x){x._fl=esVehiculo(raw,x.mb)&&!codPropios(x.entry.rec).hay?1:0;});
-    filteredData.sort(function(a,b){return ((a._ant?1:0)-(b._ant?1:0))||(a._fl-b._fl)||(a._s-b._s)||(a._ld-b._ld)||(a.entry.i-b.entry.i);});
+    filteredData.forEach(function(x){const c=x._s===0?codBuscado(x.entry,raw,x.mb):null;x._pr=c&&c.ex?0:1;});
+    filteredData.sort(function(a,b){return ((a._ant?1:0)-(b._ant?1:0))||(a._fl-b._fl)||(a._s-b._s)||(a._pr-b._pr)||(a._ld-b._ld)||(a.entry.i-b.entry.i);});
     // no esta en el catalogo propio: se mira en los catalogos de fabrica (WIX, Mann, Emafi)
     if(!filteredData.some(function(x){return x._s===0||x.im;})){
       const rf=buscarRefs(raw).filter(x=>activeBrands.size===0||x.entry.ct.some(t=>activeBrands.has(t.brand)));
@@ -1142,7 +1144,8 @@ function clearSearch(){document.getElementById('searchInput').value='';doSearch(
 function switchImgBrand(cid,brand){
   const card=document.querySelector(`[data-cid="${cid}"]`);if(!card||!card._rec)return;cardImgBrand.set(card._rec,brand);
   const bi=IMGS[brand];let src=null;
-  if(bi&&card._rec.b[brand])for(const c of card._rec.b[brand].split(' / '))if(bi[c.trim()]){src=bi[c.trim()];break}
+  const sb=card._sb,f=fotoMarca(card._rec,brand,sb&&sb.b===brand?sb.c:'');if(f)src=f.src;
+  const fd=card.querySelector('.detail-img .foto-de');if(fd){fd.textContent=fotoDe(f,sb);fd.style.display=fd.textContent?'':'none';}
   const img=card.querySelector('.detail-img img'),ph=card.querySelector('.detail-img .no-img');
   if(img){img.src=src||'';img.style.display=src?'':'none';}if(ph)ph.style.display=src?'none':'';
   card.querySelectorAll('.img-tab').forEach(t=>{const a=t.dataset.brand===brand;t.classList.toggle('active',a);t.style.background=a?BC[brand]||'#888':'';t.style.color=a?'#fff':'';t.style.borderColor=a?BC[brand]||'#888':'var(--border2)';});
@@ -1160,6 +1163,21 @@ function codPropios(rec){
   if(!hay)PROPIAS.forEach(b=>{const l=cs(b);if(l.length)r[b]=l});
   return{c:r,hay};
 }
+// Si lo que se escribió es un código de una línea que se trabaja, la ficha se titula con ESE código y su foto.
+// Exacto, o a medio escribir si solo coincide con marcas propias. Con código original, Wega, etc. queda como siempre.
+function codBuscado(entry,q,mb){
+  const qn=norm(q);if(qn.length<3||!/\d/.test(qn))return null;
+  const pr=t=>PROPIAS.includes(t.brand)||MAS.has(nLista(t.brand,t.v)),l=entry.ct.filter(pr);
+  const ex=l.find(t=>t.n===qn);if(ex)return{b:ex.brand,c:ex.v,ex:true};
+  if(entry.ct.some(t=>t.n.includes(qn)&&!pr(t)))return null;
+  const em=l.find(t=>t.n.startsWith(qn));return em?{b:em.brand,c:em.v,ex:false}:null;
+}
+// foto de esa marca en la ficha: primero la del código pedido
+function fotoMarca(rec,b,c){
+  const bi=IMGS[b];if(!bi||!rec.b[b])return null;
+  const cs=rec.b[b].split(' / ').map(x=>x.trim()),k=c&&cs.includes(c)&&bi[c]?c:cs.find(x=>bi[x]);return k?{src:bi[k],b,c:k}:null;
+}
+const fotoDe=(f,sb)=>sb&&f&&!(f.b===sb.b&&f.c===sb.c)?'Foto: '+f.b+' '+f.c:'';
 const esVehiculo=(q,mb)=>!!q&&(!mb.length||!/\d/.test(q)); // sin numeros ("scania", "hilux") es un vehiculo, no un codigo
 function renderPage(){
   const main=document.getElementById('main'),pag=document.getElementById('pagination');
@@ -1204,9 +1222,14 @@ function renderPage(){
     const cp=codPropios(rec),propias=pborder.filter(b=>cp.c[b]),porApp=(!!veh||esVehiculo(lastQuery,mb))&&propias.length>0;
     // si WIX no confirma el vehiculo, titular con otra marca propia antes que con WIX
     const otraCab=porApp&&ms1&&!(cp.c[ms1.b]||[]).includes(ms1.c.trim()),cab=otraCab?(propias.find(b=>b!=='WIX')||propias[0]):porApp?propias[0]:bkeys[0];
-    const pb=ms1&&!otraCab?ms1.b:cab,pc=ms1&&!otraCab?ms1.c.trim():(porApp?cp.c[pb][0]:rec.b[pb]?.split(' / ')[0]||''),pcolor=BC[pb]||'#888';
+    const sb=(!veh&&!msActive&&!porApp&&lastQuery)?codBuscado(entry,lastQuery,mb):null;
+    const pb=sb?sb.b:ms1&&!otraCab?ms1.b:cab,pc=sb?sb.c:ms1&&!otraCab?ms1.c.trim():(porApp?cp.c[pb][0]:rec.b[pb]?.split(' / ')[0]||''),pcolor=BC[pb]||'#888';
     const applic=(im&&!mb.length?im.f.slice(0,4).filter(Boolean).join(' ')+(im.solo?(otraCab?' · WIX no lo confirma':' · según '+im.b):'')+(_ant?' · modelo anterior, verificar':''):'')||rec.a?.[0]||'',isOpen=openCard===gi;
-    const recImgs=getImagesForRec(rec),imgBrands=Object.keys(recImgs),thumbSrc=getBestThumb(rec);
+    const recImgs=getImagesForRec(rec),imgBrands=Object.keys(recImgs);
+    // con código propio: su foto; si no tiene, la de una equivalencia, avisando de cuál es
+    const kit=/^El kit trae/.test(rec.d||''),ilu=esIlustrativa(rec),fSb=sb&&!kit&&!ilu?(fotoMarca(rec,sb.b,sb.c)||pborder.map(b=>fotoMarca(rec,b)).find(Boolean)||null):null;
+    if(fSb)recImgs[fSb.b]=fSb.src;
+    const thumbSrc=fSb?fSb.src:getBestThumb(rec);
 
     let matchInfo='';
     if(msActive&&typeof mdiff!=='undefined'){
@@ -1215,20 +1238,23 @@ function renderPage(){
     } else if(vMann){matchInfo='<div class="match-source"><span class="mlabel">según catálogo Mann</span></div>';
     } else if(ref){
       matchInfo='<div class="match-source"><span class="ref-tag">'+esc(ref[0].marca+' '+ref[0].num)+'</span> <span class="mlabel">según catálogo '+esc(ref.map(h=>(h.src==='MANN'?'Mann':h.src==='EMAFI'?'Emafi':h.src==='WEGA'?'Wega':h.src)).join(' y '))+'</span></div>';
-    } else if(lastQuery){const om=mb.filter(b=>b!==pb&&(!porApp||PROPIAS.includes(b)));if(om.length)matchInfo=`<div class="match-source"><span class="mlabel">en:</span>${om.map(b=>`<span class="match-tag" style="background:${BC[b]||'#888'}18;color:${BC[b]||'#888'};border:1px solid ${BC[b]||'#888'}33">${esc(b)}</span>`).join('')}</div>`;else if(ir)matchInfo='<div class="match-source"><span class="mlabel">en:</span><span class="match-tag" style="background:rgba(251,146,60,.15);color:#fb923c;border:1px solid rgba(251,146,60,.4)">Rosca</span></div>';else if(ia&&!mb.length)matchInfo=`<div class="match-source"><span class="mlabel">en:</span><span class="match-tag" style="background:#3a7ffc18;color:#3a7ffc;border:1px solid #3a7ffc33">Vehículo</span></div>`;}
+    } else if(lastQuery){const om=sb?[]:mb.filter(b=>b!==pb&&(!porApp||PROPIAS.includes(b)));if(om.length)matchInfo=`<div class="match-source"><span class="mlabel">en:</span>${om.map(b=>`<span class="match-tag" style="background:${BC[b]||'#888'}18;color:${BC[b]||'#888'};border:1px solid ${BC[b]||'#888'}33">${esc(b)}</span>`).join('')}</div>`;else if(ir&&!sb)matchInfo='<div class="match-source"><span class="mlabel">en:</span><span class="match-tag" style="background:rgba(251,146,60,.15);color:#fb923c;border:1px solid rgba(251,146,60,.4)">Rosca</span></div>';else if(ia&&!mb.length&&!sb)matchInfo=`<div class="match-source"><span class="mlabel">en:</span><span class="match-tag" style="background:#3a7ffc18;color:#3a7ffc;border:1px solid #3a7ffc33">Vehículo</span></div>`;}
 
     const pvBrands=[...new Set([...mb,...bkeys])].filter(b=>b!==pb).slice(0,5);
     const pv=pvBrands.map(b=>{const co=BC[b]||'#888',v=rec.b[b]?.split(' / ')[0]||'',isM=mb.includes(b);return`<span class="mini-pill" style="${isM?`border-color:${co}55;background:${co}12`:''}"><span class="dot" style="background:${co}"></span>${esc(b)}: ${hlCode(v,lastQuery)}</span>`}).join('');
 
-    const pvProp=propias.map(b=>{const co=BC[b]||'#888',cs=cp.c[b].filter(c=>b!==pb||c!==pc);return cs.length?`<span class="prop-pill" style="border-color:${co}66;background:${co}14"><span class="pl" style="color:${co}">${esc(b)}</span>${esc(cs.slice(0,3).join(' / '))}${cs.length>3?' +'+(cs.length-3):''}</span>`:''}).join('');
+    const provPropias=sb?pborder.filter(b=>PROPIAS.includes(b)&&rec.b[b]):propias;
+    const pvProp=provPropias.map(b=>{const co=BC[b]||'#888',cs=(sb?rec.b[b].split(' / ').map(c=>c.trim()).filter(Boolean):cp.c[b]).filter(c=>b!==pb||c!==pc);return cs.length?`<span class="prop-pill" style="border-color:${co}66;background:${co}14"><span class="pl" style="color:${co}">${esc(b)}</span>${esc(cs.slice(0,3).join(' / '))}${cs.length>3?' +'+(cs.length-3):''}</span>`:''}).join('');
+    const pvOtras=sb?bkeys.filter(b=>!PROPIAS.includes(b)&&b!==pb).slice(0,5).map(b=>`<span class="mini-pill"><span class="dot" style="background:${BC[b]||'#888'}"></span>${esc(b)}: ${esc(rec.b[b].split(' / ')[0])}</span>`).join(''):'';
     let body='';
     if(isOpen){
-      const sel=cardImgBrand.get(rec);const ab=(sel&&recImgs[sel])?sel:(imgBrands.find(b=>recImgs[b]===thumbSrc)||imgBrands[0]||'');const curSrc=recImgs[ab]||null;
+      const sel=cardImgBrand.get(rec);const ab=(sel&&recImgs[sel])?sel:fSb?fSb.b:(imgBrands.find(b=>recImgs[b]===thumbSrc)||imgBrands[0]||'');const curSrc=recImgs[ab]||null;
       const tabsHtml=imgBrands.length>1?`<div class="img-tabs">${imgBrands.map(b=>{const co=BC[b]||'#888',a=b===ab;return`<button class="img-tab${a?' active':''}" data-brand="${b}" style="${a?`background:${co};color:#fff;border-color:${co}`:''}" onclick="event.stopPropagation();switchImgBrand('${cid}','${b}')">${esc(b)}</button>`}).join('')}</div>`:'';
-      const imgHtml=curSrc?`<div class="detail-img"><img src="${curSrc}" alt="Filtro" loading="lazy">${esIlustrativa(rec)?'<span class="ilus">Imagen ilustrativa</span>':''}</div>`:`<div class="detail-img"><span class="no-img">🔧</span></div>`;
+      const imgHtml=curSrc?`<div class="detail-img"><img src="${curSrc}" alt="Filtro" loading="lazy">${esIlustrativa(rec)?'<span class="ilus">Imagen ilustrativa</span>':''}${fSb?(t=>`<span class="ilus foto-de"${t?'':' style="display:none"'}>${esc(t)}</span>`)(fotoDe(fotoMarca(rec,ab,ab===sb.b?sb.c:''),sb)):''}</div>`:`<div class="detail-img"><span class="no-img">🔧</span></div>`;
       const bloque=(b,v)=>{const co=BC[b]||'#888',isM=mb.includes(b);return`<div class="brand-block${isM?' matched':''}" style="border-left-color:${co};--mc:${co}"><div class="blabel" style="color:${co}">${esc(b)}${isM?' ✓':''}</div><div class="bvalue">${hlCode(v,lastQuery)}</div></div>`};
       const otras=porApp?bkeys.map(b=>[b,rec.b[b].split(' / ').map(c=>c.trim()).filter(c=>c&&!(cp.c[b]||[]).includes(c)).join(' / ')]).filter(x=>x[1]):[];
-      const blocks=(porApp?propias.map(b=>[b,cp.c[b].join(' / ')]):bkeys.map(b=>[b,rec.b[b]])).map(x=>bloque(...x)).join('');
+      const cods=b=>rec.b[b].split(' / ').map(c=>c.trim()).filter(Boolean),tit=(t,l)=>l.length?`<div class="grupo-tit">${t}</div>`+l.map(x=>bloque(...x)).join(''):'';
+      const blocks=sb?bloque(sb.b,sb.c)+tit('Líneas que trabajamos',provPropias.map(b=>[b,cods(b).filter(c=>b!==sb.b||c!==sb.c).join(' / ')]).filter(x=>x[1]))+tit('Otras equivalencias',bkeys.filter(b=>!PROPIAS.includes(b)).map(b=>[b,cods(b).filter(c=>b!==sb.b||c!==sb.c).join(' / ')]).filter(x=>x[1])):(porApp?propias.map(b=>[b,cp.c[b].join(' / ')]):bkeys.map(b=>[b,rec.b[b]])).map(x=>bloque(...x)).join('');
       const equiv=otras.length?`<details class="equiv-mas" onclick="event.stopPropagation()"><summary>Ver equivalencias con otros códigos (${otras.length} marca${otras.length>1?'s':''})</summary><div class="brands-grid">${otras.map(x=>bloque(...x)).join('')}</div></details>`:'';
       const secBadgeColors={'ELEMENTOS FILTRANTES PARA AIRE (LINEA PESADA)':'#38bdf8','ELEMENTOS FILTRANTES PARA COMBUSTIBLE (CARTUCHOS)':'#fb923c','ELEMENTOS FILTRANTES PARA ACEITE (CARTUCHOS)':'#f0c030'};
       const secColor=secBadgeColors[rec.s]||'#94a3b8';
@@ -1246,17 +1272,17 @@ function renderPage(){
     var ft=ft0;
     var ftc=FTYPE[ft]||FTYPE.other;
     var thumbHtml=thumbSrc
-      ?('<div class="img-panel"><img src="'+thumbSrc+'" alt="" loading="lazy">'+(esIlustrativa(rec)?'<span class="ilus">Ilustrativa</span>':'')+'<span class="ftype-mini" style="background:'+ftc.bg+';color:'+ftc.c+';border:1px solid '+ftc.bb+'">'+ftc.e+'</span></div>')
+      ?('<div class="img-panel"><img src="'+thumbSrc+'" alt="" loading="lazy">'+(esIlustrativa(rec)?'<span class="ilus">Ilustrativa</span>':fotoDe(fSb,sb)?'<span class="ilus">Foto '+esc(fSb.b)+'</span>':'')+'<span class="ftype-mini" style="background:'+ftc.bg+';color:'+ftc.c+';border:1px solid '+ftc.bb+'">'+ftc.e+'</span></div>')
       :('<div class="img-panel"><span style="font-size:20px;display:block;text-align:center;padding-top:12px">'+ftc.e+'</span><span class="ftype-mini" style="background:'+ftc.bg+';color:'+ftc.c+';border:1px solid '+ftc.bb+';bottom:5px">'+ftc.l.substring(0,4)+'</span></div>');
     html+=`<div class="card${isOpen?' open':''}" data-cid="${cid}" onclick="toggle(${gi})">${veh?'<div class="veh-lab">'+esc(veh)+'</div>':''}
       <div class="card-top">${thumbHtml}<div class="card-info"><span class="source-badge" style="background:${pcolor}22;color:${pcolor};border:1px solid ${pcolor}44">${esc(pb)}</span>` + ftBadge(ft) + `<div class="main-code" style="color:${pcolor}">${hlCode(pc,lastQuery)}</div>${applic?`<div class="applic">${ia&&!mb.length?hlText(applic,lastQuery):esc(applic)}</div>`:''}${matchInfo}</div><svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg></div>
       ${rec.m?renderMedidas(rec.m):""}${rec.r?'<div style="padding:0 12px 6px">'+renderRosca(rec.r,rec.rc)+'</div>':""}
-      <div class="preview-row">${porApp?(cp.hay?'':'<span class="sin-lista">Fuera de lista</span>')+pvProp:pv}</div>${body}</div>`;
+      <div class="preview-row">${porApp?(cp.hay?'':'<span class="sin-lista">Fuera de lista</span>')+pvProp:sb?pvProp+pvOtras:pv}</div>${body}</div>`;
   });
   html+='</div>';
   if(_nAnt&&!_soloAnt&&!msActive&&lastQuery&&currentPage===totalPages)html+=`<button class="ver-ant" onclick="_verAnt=!_verAnt;var y=window.scrollY;doSearch();window.scrollTo(0,y)">${_verAnt?'Ocultar':'Ver'} ${_nAnt} filtro${_nAnt>1?'s':''} de modelos anteriores</button>`;
   main.innerHTML=html;
-  document.querySelectorAll('.card[data-cid]').forEach((el,idx)=>{el._rec=slice[idx]?.entry?.rec});
+  document.querySelectorAll('.card[data-cid]').forEach((el,idx)=>{el._rec=slice[idx]?.entry?.rec;const x=slice[idx];el._sb=x&&lastQuery&&!x.veh&&!msActive&&!esVehiculo(lastQuery,x.mb)?codBuscado(x.entry,lastQuery,x.mb):null});
   pag.innerHTML=totalPages>1?`<button onclick="gp(${currentPage-1})" ${currentPage===1?'disabled':''}>← Anterior</button><span class="page-info">Página ${currentPage} de ${totalPages}</span><button onclick="gp(${currentPage+1})" ${currentPage===totalPages?'disabled':''}>Siguiente →</button>`:'';
 }
 
