@@ -670,7 +670,7 @@ function toggleVeh(){
   var p=document.getElementById('vhPanel'),ab=p.classList.toggle('open');document.getElementById('vhToggle').classList.toggle('active',ab);
   if(!ab)return;collapseMedidaPanel();
   if(VEH)return;vehLlenar(0,null);
-  fetch('filterEQ_vehiculos.json?v=15').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(v){VEH=v;vehLimpiar();})
+  fetch('filterEQ_vehiculos.json?v=16').then(function(r){if(!r.ok) throw new Error('HTTP '+r.status);return r.json();}).then(function(v){VEH=v;vehLimpiar();})
   .catch(function(e){console.error('Error cargando filterEQ_vehiculos.json', e);document.getElementById('vh0').innerHTML='<option>No se pudo cargar. Probá de nuevo.</option>';});
 }
 // mientras no se eligio el motor: dice que falta y, con el modelo elegido, muestra los motores como botones
@@ -1112,7 +1112,7 @@ function doSearch(){
       var best=3,ld=0;
       for(var k=0;k<x.entry.ct.length;k++){
         var n=x.entry.ct[k].n;if(!qn||n.indexOf(qn)<0)continue;
-        if(n===qn){best=0;ld=0;break;}
+        if(n===qn||sinPref(x.entry.ct[k],qn)){best=0;ld=0;break;}
         var s=n.indexOf(qn)===0?1:2,d=n.length-qn.length;
         if(s<best||(s===best&&d<ld)){best=s;ld=d;}
       }
@@ -1165,10 +1165,12 @@ function codPropios(rec){
 }
 // Si lo que se escribió es un código de una línea que se trabaja, la ficha se titula con ESE código y su foto.
 // Exacto, o a medio escribir si solo coincide con marcas propias. Con código original, Wega, etc. queda como siempre.
+// WIX viejo escrito sin prefijo: 33196 es el WF33196
+const sinPref=(t,qn)=>t.brand==='WIX'&&/^\d{5}$/.test(qn)&&/^W[A-Z]\d{5}$/.test(t.n)&&t.n.slice(2)===qn;
 function codBuscado(entry,q,mb){
   const qn=norm(q);if(qn.length<3||!/\d/.test(qn))return null;
   const pr=t=>PROPIAS.includes(t.brand)||MAS.has(nLista(t.brand,t.v)),l=entry.ct.filter(pr);
-  const ex=l.find(t=>t.n===qn);if(ex)return{b:ex.brand,c:ex.v,ex:true};
+  const ex=l.find(t=>t.n===qn)||l.find(t=>sinPref(t,qn));if(ex)return{b:ex.brand,c:ex.v,ex:true};
   if(entry.ct.some(t=>t.n.includes(qn)&&!pr(t)))return null;
   const em=l.find(t=>t.n.startsWith(qn));return em?{b:em.brand,c:em.v,ex:false}:null;
 }
@@ -1292,7 +1294,7 @@ function toggle(idx){openCard=openCard===idx?null:idx;renderPage()}
 function gp(p){currentPage=p;openCard=null;renderPage();window.scrollTo({top:0,behavior:'smooth'})}
 console.log('FilterEQ version 116 - busqueda muestra solo codigo exacto (con link para ver similares)');
 document.getElementById('stats').innerHTML='Cargando catálogo...';
-fetch('filterEQ_data.json?v=104').then(function(r){
+fetch('filterEQ_data.json?v=105').then(function(r){
   if(!r.ok) throw new Error('HTTP '+r.status);
   return r.json();
 }).then(function(data){
