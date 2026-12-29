@@ -962,7 +962,8 @@ function getImagesForRec(rec){
   if(/^El kit trae/.test(rec.d||'')&&!/ SC$/.test(rec.b.WIX||'')&&IMGS.WIX&&IMGS.WIX['KIT WIX BOX'])return{WIX:IMGS.WIX['KIT WIX BOX']};
   const r={};for(const b of IMG_BRANDS){const bi=IMGS[b];if(!bi||!rec.b[b])continue;for(const c of rec.b[b].split(' / '))if(bi[c.trim()]){r[b]=bi[c.trim()];break}}
   // rec.il: sin foto propia todavía; se usa la de otro Emafi parecido y se avisa que es ilustrativa
-  if(rec.il&&!Object.keys(r).length&&IMGS.EMAFI&&IMGS.EMAFI[rec.il])r.EMAFI=IMGS.EMAFI[rec.il];return r;
+  if(rec.il&&!Object.keys(r).length&&IMGS.EMAFI&&IMGS.EMAFI[rec.il])r.EMAFI=IMGS.EMAFI[rec.il];
+  if(rec.il&&!Object.keys(r).length&&IMGS.MAXFIL&&IMGS.MAXFIL[rec.il])r.MAXFIL=IMGS.MAXFIL[rec.il];return r;
 }
 function esIlustrativa(rec){return !!rec.il&&!IMG_BRANDS.some(b=>IMGS[b]&&(rec.b[b]||'').split(' / ').some(c=>IMGS[b][c.trim()]))}
 function getBestThumb(rec){return getBestThumbTyped(rec,getFilterType(rec));}
@@ -1177,7 +1178,7 @@ function codBuscado(entry,q,mb){
 // foto de esa marca en la ficha: primero la del código pedido
 function fotoMarca(rec,b,c){
   const bi=IMGS[b];if(!bi||!rec.b[b])return null;
-  const cs=rec.b[b].split(' / ').map(x=>x.trim()),k=c&&cs.includes(c)&&bi[c]?c:cs.find(x=>bi[x]);return k?{src:bi[k],b,c:k}:b==='EMAFI'&&rec.il&&bi[rec.il]?{src:bi[rec.il],b,c:rec.il,il:true}:null;
+  const cs=rec.b[b].split(' / ').map(x=>x.trim()),k=c&&cs.includes(c)&&bi[c]?c:cs.find(x=>bi[x]);return k?{src:bi[k],b,c:k}:(b==='EMAFI'||b==='MAXFIL')&&rec.il&&bi[rec.il]?{src:bi[rec.il],b,c:rec.il,il:true}:null;
 }
 const fotoDe=(f,sb)=>f&&f.il?'Imagen ilustrativa':sb&&f&&!(f.b===sb.b&&f.c===sb.c)?'Foto: '+f.b+' '+f.c:'';
 const esVehiculo=(q,mb)=>!!q&&(!mb.length||!/\d/.test(q)); // sin numeros ("scania", "hilux") es un vehiculo, no un codigo
@@ -1294,7 +1295,7 @@ function toggle(idx){openCard=openCard===idx?null:idx;renderPage()}
 function gp(p){currentPage=p;openCard=null;renderPage();window.scrollTo({top:0,behavior:'smooth'})}
 console.log('FilterEQ version 116 - busqueda muestra solo codigo exacto (con link para ver similares)');
 document.getElementById('stats').innerHTML='Cargando catálogo...';
-fetch('filterEQ_data.json?v=107').then(function(r){
+fetch('filterEQ_data.json?v=108').then(function(r){
   if(!r.ok) throw new Error('HTTP '+r.status);
   return r.json();
 }).then(function(data){
@@ -1316,7 +1317,7 @@ fetch('filterEQ_data.json?v=107').then(function(r){
   }).catch(function(e){console.error('Error cargando filterEQ_refs.json', e);});
   // Las imágenes se cargan aparte, en segundo plano, para que la búsqueda
   // esté disponible de inmediato sin esperar los ~23MB de fotos.
-  fetch('filterEQ_imgs.json?v=76').then(function(r){
+  fetch('filterEQ_imgs.json?v=77').then(function(r){
     if(!r.ok) throw new Error('HTTP '+r.status);
     return r.json();
   }).then(function(imgs){
